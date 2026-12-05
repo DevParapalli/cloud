@@ -118,16 +118,14 @@ steps:
 2. It installs Neovim from the official release, and the LazyVim starter
    configuration. The plugins install when you start `nvim` for the first
    time.
-3. It installs Typst from the official release, if `LINUX_TYPST_VERSION` is set.
-   The default is no Typst.
-4. It installs the GitHub Copilot CLI. Start it with `copilot`. It asks you to
+3. It installs the GitHub Copilot CLI. Start it with `copilot`. It asks you to
    sign in with `/login` at the first start.
-5. It sets the git identity and stores `GIT_TOKEN` in `~/.git-credentials`
+4. It sets the git identity and stores `GIT_TOKEN` in `~/.git-credentials`
    (mode 600).
-6. It clones `GIT_REPOS` to `~/projects`.
-7. It makes each SSH sign-in join the same tmux session, `main`. A Bastion
+5. It clones `GIT_REPOS` to `~/projects`.
+6. It makes each SSH sign-in join the same tmux session, `main`. A Bastion
    session that closes does not stop the programs in tmux.
-8. It runs `LINUX_SETUP_HOOK`, if you set it.
+7. It runs `LINUX_SETUP_HOOK`, if you set it.
 
 The log is `/var/log/sandbox-setup.log`. To run the setup again:
 

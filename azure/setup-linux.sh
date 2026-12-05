@@ -3,8 +3,8 @@
 # cloud-init at first boot, or from "sandbox.sh stage". Reads its values from
 # /opt/sandbox/setup.env, which sandbox.sh writes.
 #
-# Steps: time zone; Neovim (official release) with the LazyVim starter; Typst
-# (official release); GitHub Copilot CLI; git identity and token; clone the
+# Steps: time zone; Neovim (official release) with the LazyVim starter;
+# GitHub Copilot CLI; git identity and token; clone the
 # repositories to ~/projects; tmux at login; Foundry variables at login; the
 # setup hook. Each step checks the current state first, so the script can run
 # again. Log: /var/log/sandbox-setup.log.
@@ -28,8 +28,8 @@ home="$(getent passwd "$user" | cut -d: -f6)"
 [[ -n "$home" ]] || { echo "user not found: $user"; exit 1; }
 
 case "$(uname -m)" in
-  x86_64) nvim_arch=x86_64; typst_arch=x86_64 ;;
-  aarch64) nvim_arch=arm64; typst_arch=aarch64 ;;
+  x86_64) nvim_arch=x86_64 ;;
+  aarch64) nvim_arch=arm64 ;;
   *) echo "unsupported architecture: $(uname -m)"; exit 1 ;;
 esac
 
@@ -57,20 +57,6 @@ if [[ "$NEOVIM" == 1 ]]; then
     nvim --version | head -n 1
   else
     fail "Neovim download"
-  fi
-  rm -rf "$tmp"
-fi
-
-if [[ -n "$TYPST_VERSION" ]]; then
-  step "Typst ($TYPST_VERSION)"
-  tmp="$(mktemp -d)"
-  asset="typst-$typst_arch-unknown-linux-musl"
-  if curl -fsSL -o "$tmp/typst.tar.xz" "$(release_url typst/typst "$TYPST_VERSION" "$asset.tar.xz")" &&
-    tar -C "$tmp" -xJf "$tmp/typst.tar.xz"; then
-    install -m 755 "$tmp/$asset/typst" /usr/local/bin/typst
-    typst --version
-  else
-    fail "Typst download"
   fi
   rm -rf "$tmp"
 fi
