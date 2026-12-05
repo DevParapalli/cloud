@@ -68,7 +68,7 @@ load_config() {
     WINGET_PACKAGES=("Git.Git" "Microsoft.VisualStudioCode" "Typst.Typst")
   fi
   if ! declare -p VSCODE_EXTENSIONS >/dev/null 2>&1; then
-    VSCODE_EXTENSIONS=("GitHub.copilot-chat" "ms-vscode.powershell" "myriad-dreamin.tinymist")
+    VSCODE_EXTENSIONS=("GitHub.copilot-chat" "ms-vscode.powershell" "myriad-dreamin.tinymist" "ms-python.python" "charliermarsh.ruff" "tamasfe.even-better-toml" "redhat.vscode-yaml" "timonwong.shellcheck" "EditorConfig.EditorConfig")
   fi
   require_array WINGET_PACKAGES
   require_array VSCODE_EXTENSIONS
@@ -86,7 +86,7 @@ load_config() {
   NEOVIM="${NEOVIM:-1}"
   NEOVIM_VERSION="${NEOVIM_VERSION:-latest}"
   LAZYVIM="${LAZYVIM:-1}"
-  TYPST_VERSION="${TYPST_VERSION:-latest}"
+  TYPST_VERSION="${TYPST_VERSION-}"
   COPILOT_CLI="${COPILOT_CLI:-1}"
   COPILOT_CLI_VERSION="${COPILOT_CLI_VERSION-}"
   TMUX_AUTOATTACH="${TMUX_AUTOATTACH:-1}"

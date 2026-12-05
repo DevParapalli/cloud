@@ -88,7 +88,8 @@ PowerShell window shows the progress. The setup does these steps:
 1. It installs the packages in `WINGET_PACKAGES`. The default packages are
    Git, VS Code and Typst.
 2. It installs the VS Code extensions in `VSCODE_EXTENSIONS`. The defaults are
-   GitHub Copilot Chat, PowerShell and Tinymist (Typst).
+   GitHub Copilot Chat, PowerShell, Tinymist (Typst), Python, Ruff, Even
+   Better TOML, YAML, ShellCheck and EditorConfig.
 3. It sets the time zone, long paths, Server Manager and Explorer.
 4. It sets the git identity and stores `GIT_TOKEN` in Git Credential Manager.
 5. It clones `GIT_REPOS` to `Desktop\Projects`.
@@ -117,7 +118,8 @@ steps:
 2. It installs Neovim from the official release, and the LazyVim starter
    configuration. The plugins install when you start `nvim` for the first
    time.
-3. It installs Typst from the official release.
+3. It installs Typst from the official release, if `TYPST_VERSION` is set.
+   The default is no Typst.
 4. It installs the GitHub Copilot CLI. Start it with `copilot`. It asks you to
    sign in with `/login` at the first start.
 5. It sets the git identity and stores `GIT_TOKEN` in `~/.git-credentials`
