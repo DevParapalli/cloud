@@ -43,3 +43,5 @@ terraform.rc
 *.pem
 # Ignore .env files for local testing
 .env
+# Azure configuration (see azure/azure.env.example)
+azure/azure.env

@@ -26,9 +26,10 @@ Secrets are not stored here. See Section 6.
 | `oci/terraform.tfvars.example` | Variables a local `terraform.tfvars` must set                  |
 | `oci/oci_key.pub`              | SSH public key authorised for the `ubuntu` user                |
 | `oci/.terraform.lock.hcl`      | Provider lock against `registry.opentofu.org`                  |
+| `azure/`                       | Scripts for a Windows VM and Foundry. Refer to `azure/README.md` |
 
-Further top-level directories (for example `azure/`, `workstation/`) are added
-only when they have content.
+Further top-level directories (for example `workstation/`) are added only when
+they have content.
 
 ## 3. Prerequisites
 

@@ -1,0 +1,33 @@
+[
+  {
+    "name": "claude-opus-9",
+    "format": "Anthropic",
+    "version": "1",
+    "skus": [{ "name": "GlobalStandard", "capacity": { "default": 50, "maximum": 500 } }],
+    "capabilities": {}
+  },
+  {
+    "name": "claude-opus-9",
+    "format": "Anthropic",
+    "version": "2",
+    "skus": [{ "name": "GlobalStandard", "capacity": { "default": 50, "maximum": 500 } }],
+    "capabilities": {}
+  },
+  {
+    "name": "gpt-test",
+    "format": "OpenAI",
+    "version": "2026-01-01",
+    "skus": [
+      { "name": "GlobalStandard", "capacity": { "default": 100, "maximum": 1000 } },
+      { "name": "Standard", "capacity": { "default": 10, "maximum": 100 } }
+    ],
+    "capabilities": { "maxContextToken": "400000", "maxOutputToken": "128000" }
+  },
+  {
+    "name": "phi-test",
+    "format": "Microsoft",
+    "version": "3",
+    "skus": [{ "name": "Standard", "capacity": { "default": 1, "maximum": 1 } }],
+    "capabilities": {}
+  }
+]
