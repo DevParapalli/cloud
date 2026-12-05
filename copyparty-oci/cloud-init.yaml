@@ -274,8 +274,19 @@ runcmd:
       mkfs.ext4 /dev/sdb
     fi
   - mkdir -p /media/data
-  - echo "/dev/sdb /media/data ext4 defaults,_netdev,nofail 0 2" >> /etc/fstab
-  - mount -a
+  - |
+    uuid=$(blkid -s UUID -o value /dev/sdb)
+    if [ -z "$uuid" ]; then
+      echo "no filesystem UUID on /dev/sdb" >&2
+      exit 1
+    fi
+    grep -q "^UUID=$uuid " /etc/fstab || echo "UUID=$uuid /media/data ext4 defaults,_netdev,nofail 0 2" >> /etc/fstab
+  - |
+    mountpoint -q /media/data || mount /media/data
+    if ! mountpoint -q /media/data; then
+      echo "/media/data is not mounted" >&2
+      exit 1
+    fi
   
     # ── OCI host firewall ─────────────────────────────────────────────────────────
   - iptables -I INPUT -p tcp --dport 80 -j ACCEPT
