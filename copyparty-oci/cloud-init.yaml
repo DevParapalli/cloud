@@ -125,13 +125,6 @@ write_files:
               proxy_set_header X-Forwarded-For   $http_cf_connecting_ip;
           }
       }
-      server {
-          listen 80;
-          listen [::]:80;
-          server_name files.parapalli.dev;
-          include /etc/nginx/cloudflare-only.conf;
-          return 301 https://$host$request_uri;
-      }
       client_max_body_size 1024M;
       client_header_timeout 610m;
       client_body_timeout 610m;
@@ -213,7 +206,6 @@ runcmd:
     fi
   
     # ── OCI host firewall ─────────────────────────────────────────────────────────
-  - iptables -I INPUT -p tcp --dport 80 -j ACCEPT
   - iptables -I INPUT -p tcp --dport 443 -j ACCEPT
   - netfilter-persistent save
 
