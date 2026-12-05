@@ -222,8 +222,7 @@ write_files:
       WantedBy=multi-user.target
 
 
-  # NOTE: certbot will replace ssl_certificate lines after first run
-  # HTTP-only placeholder lets certbot's webroot challenge work on first boot
+  # HTTP-only on first boot: certbot --nginx finds this server block and adds TLS to it.
   
   - path: /etc/nginx/sites-available/softserve
     owner: root:root
@@ -314,6 +313,7 @@ runcmd:
 
   # Nginx
   - ln -sf /etc/nginx/sites-available/copyparty /etc/nginx/sites-enabled/copyparty
+  - ln -sf /etc/nginx/sites-available/softserve /etc/nginx/sites-enabled/softserve
   - rm -f /etc/nginx/sites-enabled/default
 
 
