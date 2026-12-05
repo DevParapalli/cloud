@@ -93,8 +93,8 @@ PowerShell window shows the progress. The setup does these steps:
    Better TOML, YAML, ShellCheck and EditorConfig.
 3. It sets the time zone, long paths, Server Manager and Explorer.
 4. It installs `WINDOWS_NERD_FONT` (default FiraCode Nerd Font) and sets it
-   as the VS Code terminal font. It adds Starship, with its default settings,
-   to the PowerShell profile.
+   as the VS Code terminal font. It adds Starship to the PowerShell profile,
+   with the `catppuccin-powerline` preset (`WINDOWS_STARSHIP_PRESET`).
 5. It sets the git identity and stores `GIT_TOKEN` in Git Credential Manager.
 6. It clones `GIT_REPOS` to `Desktop\Projects`.
 7. It runs `WINDOWS_SETUP_HOOK`, if you set it.
@@ -140,8 +140,8 @@ steps:
 
 NOTE: In a Bastion session, your browser draws the terminal text with the
 fonts of your own computer. Thus Ubuntu uses the Starship preset without Nerd
-Font symbols. Windows uses the default Starship symbols, because RDP draws the
-text on the VM, which has the Nerd Font.
+Font symbols. Windows uses the `catppuccin-powerline` preset, because RDP
+draws the text on the VM, which has the Nerd Font.
 
 The log is `/var/log/sandbox-setup.log`. To run the setup again:
 

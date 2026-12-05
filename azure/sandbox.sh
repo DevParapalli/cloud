@@ -75,6 +75,7 @@ load_config() {
   WINDOWS_TIME_ZONE="${WINDOWS_TIME_ZONE:-India Standard Time}"
   WINDOWS_NERD_FONT="${WINDOWS_NERD_FONT-FiraCode}"
   WINDOWS_STARSHIP="${WINDOWS_STARSHIP:-1}"
+  WINDOWS_STARSHIP_PRESET="${WINDOWS_STARSHIP_PRESET-catppuccin-powerline}"
   # Ubuntu.
   if ! declare -p LINUX_APT_PACKAGES >/dev/null 2>&1; then
     LINUX_APT_PACKAGES=("git" "tmux" "curl" "ca-certificates" "xz-utils" "unzip" "build-essential" "ripgrep" "fd-find")
@@ -236,10 +237,10 @@ write_windows_config() {
     --arg gitName "$GIT_AUTHOR_NAME" --arg gitEmail "$GIT_AUTHOR_EMAIL" \
     --arg gitUsername "$GIT_USERNAME" --arg gitToken "$GIT_TOKEN" \
     --arg hook "$WINDOWS_SETUP_HOOK" \
-    --arg nerdFont "$WINDOWS_NERD_FONT" --argjson starship "$([[ "$WINDOWS_STARSHIP" == 1 ]] && echo true || echo false)" \
+    --arg nerdFont "$WINDOWS_NERD_FONT" --arg starshipPreset "$WINDOWS_STARSHIP_PRESET" --argjson starship "$([[ "$WINDOWS_STARSHIP" == 1 ]] && echo true || echo false)" \
     '{ packages: $packages, extensions: $extensions, repos: $repos, timeZone: $timeZone,
        gitName: $gitName, gitEmail: $gitEmail, gitUsername: $gitUsername, gitToken: $gitToken,
-       hook: $hook, nerdFont: $nerdFont, starship: $starship }' >"$1"
+       hook: $hook, nerdFont: $nerdFont, starship: $starship, starshipPreset: $starshipPreset }' >"$1"
 }
 
 # Writes the Ubuntu setup values as Bash assignments to file $1.

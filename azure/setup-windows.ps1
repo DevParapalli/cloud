@@ -204,10 +204,24 @@ function Set-VSCodeTerminalFont {
 }
 
 # Adds the Starship line to the Windows PowerShell profile of the current user.
+# With $Preset, writes that Starship preset to ~\.config\starship.toml, unless
+# the file exists.
 function Add-StarshipToProfile {
+    param([string] $Preset)
     if (-not (Get-Command starship -ErrorAction SilentlyContinue)) {
         Write-Host 'skip     Starship: starship is not installed'
         return
+    }
+    $config = Join-Path $HOME '.config\starship.toml'
+    if ($Preset -and -not (Test-Path -LiteralPath $config)) {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $config) | Out-Null
+        starship preset $Preset -o $config
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "set      Starship preset $Preset"
+        }
+        else {
+            Write-Host "FAILED   starship preset $Preset (exit code $LASTEXITCODE); default symbols stay"
+        }
     }
     $line = 'Invoke-Expression (&starship init powershell)'
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $PROFILE) | Out-Null
@@ -339,7 +353,7 @@ try {
     Install-NerdFont -Name $nerdFont
     Set-VSCodeTerminalFont -Name $nerdFont
     if (Get-ConfigValue $config 'starship' $true) {
-        Add-StarshipToProfile
+        Add-StarshipToProfile -Preset (Get-ConfigValue $config 'starshipPreset' '')
     }
     Set-GitConfig -Config $config -Repos $repos
 

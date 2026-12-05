@@ -125,6 +125,7 @@ expect "up: config carries repos" test "$(jq -r '.repos[0]' <<<"$config_json")" 
 expect "up: config default packages" test "$(jq -r '.packages | join(",")' <<<"$config_json")" = Git.Git,Microsoft.VisualStudioCode,Typst.Typst,astral-sh.uv,pnpm.pnpm,Starship.Starship
 expect "up: config default Nerd Font" test "$(jq -r .nerdFont <<<"$config_json")" = FiraCode
 expect "up: config Starship on" test "$(jq -r .starship <<<"$config_json")" = true
+expect "up: config Starship preset" test "$(jq -r .starshipPreset <<<"$config_json")" = catppuccin-powerline
 expect "up: connect link looked up" logged '^vm|show|.*--query|id|'
 
 # up: Bastion Developer not available prints a warning and continues.
