@@ -1,139 +1,165 @@
 # azure
 
-These scripts make one Windows Server VM and one Microsoft Foundry resource in
-Azure. Use them from Azure Cloud Shell with the Azure CLI.
+These scripts make a development VM and a Microsoft Foundry resource in Azure.
+Use them from Azure Cloud Shell with the Azure CLI.
 
 This document is written in ASD-STE100 Simplified Technical English.
 
 ## 1. Purpose
 
-The VM is a sandbox. Use it to test workloads that are dangerous to run on a
-personal computer. Examples:
+The scripts make a repeatable development environment. One command creates a
+VM with your tools, your git identity and your repositories. One command
+removes it. You can remove the VM and make it again in some minutes.
 
-- AI agents that run tools, for example agent testbeds and agent frameworks
-- Tests of agent behavior when an attacker injects instructions into a prompt
-- Code and packages that you do not trust
+| Script        | Function                                                          |
+| ------------- | ----------------------------------------------------------------- |
+| `sandbox.sh`  | Creates, sets up and removes the VM, its network and Bastion      |
+| `foundry.sh`  | Creates a Foundry resource, deploys models, and sends the connection data to the VM |
+| `clean.sh`    | Finds and removes all that the other scripts left                 |
 
-The sandbox is ephemeral. Create it for a test, then delete it with the `down`
-commands. They remove each resource that the scripts created, and the resource
-group. The scripts do not keep a state file.
+The VM operates Windows Server 2025 or Ubuntu Server 24.04 LTS. It has no
+public IP address. You connect to it through Azure Bastion, in the browser.
+The VM can connect to the internet, but the internet cannot connect to the
+VM. Thus you can also use the VM for workloads that you do not want on your
+own computer.
 
-There are two scripts:
-
-- `vm.sh` creates, configures and removes one Windows Server VM and its
-  network resources.
-- `foundry.sh` creates one Microsoft Foundry resource, deploys models to it,
-  and writes the connection data to a file. It can copy that file to the VM.
-
-On the VM, you work in VS Code with GitHub Copilot. Copilot can use the
-Foundry models through its "bring your own key" function.
-
-The scripts do not contain values for a specific environment. Put these values
-in `azure.env`:
-
-- Subscription identifiers
-- Account and organization names
-- Network addresses
-
-Do not commit `azure.env` to git.
+All values for your environment are in one file, `azure.env`. The scripts do
+not keep a state file. Do not commit `azure.env` to git.
 
 ## 2. Files
 
-| File                 | Contents                                                       |
-| -------------------- | -------------------------------------------------------------- |
-| `vm.sh`              | The VM script. It has one command for each step (Section 4)    |
-| `foundry.sh`         | The Foundry script (Section 5)                                 |
-| `lib.sh`             | Functions that both scripts use                                |
-| `setup.ps1`          | The PowerShell script that you run in the VM                   |
-| `azure.env.example`  | The variables that the scripts read. Copy it to `azure.env`    |
-| `tests/run.sh`       | Tests for both scripts. They use a stub `az` and do not use Azure |
-| `tests/stub-az.sh`   | The stub `az` that the tests use                               |
+| File                   | Contents                                                 |
+| ---------------------- | -------------------------------------------------------- |
+| `sandbox.sh`           | The VM script (Section 4)                                |
+| `foundry.sh`           | The Foundry script (Section 5)                           |
+| `clean.sh`             | The clean-up script (Section 6)                          |
+| `lib.sh`               | Functions that the scripts use                           |
+| `setup-windows.ps1`    | The dev setup that runs on a Windows VM                  |
+| `setup-linux.sh`       | The dev setup that runs on an Ubuntu VM                  |
+| `azure.env.example`    | All the variables. Copy it to `azure.env`                |
+| `tests/run.sh`         | Tests for the scripts. They use a stub `az` and do not use Azure |
+| `tests/stub-az.sh`     | The stub `az` that the tests use                         |
 
 ## 3. Before you start
 
 1. Open Azure Cloud Shell in Bash mode. An ephemeral session is satisfactory.
-   Cloud Shell contains `az`, `jq`, `awk`, `sort` and `base64`. The scripts use
-   these tools.
-2. Make sure that you have permission to create resources in the subscription
-   or in the resource groups.
-3. Make sure that the vCPU quota for the VM size family in `LOCATION` is large
-   enough.
-4. Clone the repository and make the configuration file:
+2. Clone the repository and make the configuration file:
 
    ```sh
    git clone https://github.com/DevParapalli/cloud && cd cloud/azure
    cp azure.env.example azure.env
    ```
 
-5. Write the values for your environment in `azure.env`.
+3. Write the values for your environment in `azure.env`. Each variable has a
+   comment that tells what it does.
+4. Make sure that you have permission to create resources in the subscription.
+5. Make sure that the vCPU quota for the VM size family in `LOCATION` is large
+   enough. `sandbox.sh up` checks the quota before it creates resources.
 
-NOTE: A new subscription often has a quota of zero for some size families. The
-`vm.sh up` command checks the quota before it creates resources.
-
-## 4. The VM (vm.sh)
+## 4. The VM (sandbox.sh)
 
 ### 4.1 Create the VM
 
 1. Show the sizes that the script can use:
 
    ```sh
-   ./vm.sh sizes
+   ./sandbox.sh sizes
    ```
 
 2. Create the VM:
 
    ```sh
-   ./vm.sh up
+   ./sandbox.sh up
    ```
 
-3. Type the admin password when the script asks for it.
+3. Type the password for `ADMIN_USER` when the script asks for it.
+4. Open the link that the script shows. Select Connect via Bastion. Sign in
+   as `ADMIN_USER`.
 
-### 4.2 Configure the VM
+If Bastion Developer is not available in `LOCATION`, the script shows a
+warning and makes all the other resources. Then add a Bastion host to the VM
+network in the Azure portal.
 
-1. Connect to the VM with RDP. Use the `ADMIN_USER` account.
-2. Open PowerShell as administrator.
-3. Run `setup.ps1`:
+### 4.2 The dev setup on Windows
 
-   ```powershell
-   C:\setup\setup.ps1 -GitName '<name>' -GitEmail '<email>'
-   ```
+The setup starts automatically when you sign in for the first time. A
+PowerShell window shows the progress. The setup does these steps:
 
-4. Sign out and sign in again. This applies the changes to `PATH` and to
-   Explorer.
-5. Open VS Code. Sign in to GitHub to use Copilot.
+1. It installs the packages in `WINGET_PACKAGES`. The default packages are
+   Git, VS Code and Typst.
+2. It installs the VS Code extensions in `VSCODE_EXTENSIONS`. The defaults are
+   GitHub Copilot Chat, PowerShell and Tinymist (Typst).
+3. It sets the time zone, long paths, Server Manager and Explorer.
+4. It sets the git identity and stores `GIT_TOKEN` in Git Credential Manager.
+5. It clones `GIT_REPOS` to `Desktop\Projects`.
+6. It runs `SETUP_HOOK_WINDOWS`, if you set it.
 
-`setup.ps1` installs Git and VS Code only. It does not install other programs.
-Then it installs these VS Code extensions:
+After a successful setup, the script removes the token from
+`C:\setup\setup-config.json` and does not start again. If a step fails, the
+setup starts again at the next sign-in. The log is `C:\setup\setup.log`.
 
-- `GitHub.copilot-chat`. This extension contains all of GitHub Copilot. The
-  older `GitHub.copilot` extension is deprecated. Do not install it.
-- `ms-vscode.powershell`.
+To run the setup again, sign in and run, in PowerShell as administrator:
 
-To use different extensions, use the `-Extensions` parameter.
+```powershell
+C:\setup\setup-windows.ps1
+```
 
-### 4.3 Commands
+`GitHub.copilot-chat` contains all of GitHub Copilot. The older
+`GitHub.copilot` extension is deprecated. Do not add it.
 
-| Command              | Result                                                           |
-| -------------------- | ---------------------------------------------------------------- |
-| `sizes`              | Shows the sizes that agree with `VM_SIZE_PREFIX`, smallest first |
-| `up`                 | Creates the VM and its network. Copies `setup.ps1` to the VM     |
-| `stage`              | Copies `setup.ps1` to `C:\setup` again                           |
-| `allow-ip <cidr>...` | Replaces the RDP source address ranges                           |
-| `tag`                | Applies `MANAGED_BY` and `TAGS` to the resources again           |
-| `status`             | Shows the size, the power state and the public IP address        |
-| `start`              | Starts the VM                                                    |
-| `stop`               | Stops and deallocates the VM. The compute cost stops             |
-| `down [--yes]`       | Deletes the VM and the resources that `up` created               |
+### 4.3 The dev setup on Ubuntu
 
-### 4.4 Remove the VM
+cloud-init runs the setup at the first start of the VM. The setup does these
+steps:
 
-1. Remove the VM:
+1. It installs the packages in `APT_PACKAGES`. The defaults include git,
+   tmux, build-essential, ripgrep and fd-find.
+2. It installs Neovim from the official release, and the LazyVim starter
+   configuration. The plugins install when you start `nvim` for the first
+   time.
+3. It installs Typst from the official release.
+4. It installs the GitHub Copilot CLI. Start it with `copilot`. It asks you to
+   sign in with `/login` at the first start.
+5. It sets the git identity and stores `GIT_TOKEN` in `~/.git-credentials`
+   (mode 600).
+6. It clones `GIT_REPOS` to `~/projects`.
+7. It makes each SSH sign-in join the same tmux session, `main`. A Bastion
+   session that closes does not stop the programs in tmux.
+8. It runs `SETUP_HOOK_LINUX`, if you set it.
 
-   ```sh
-   ./vm.sh down
-   ```
+The log is `/var/log/sandbox-setup.log`. To run the setup again:
 
-2. Type the VM name to confirm.
+```sh
+./sandbox.sh stage
+```
+
+These tmux keys are sufficient for most work. Push `Ctrl-b`, release it, then
+push the key:
+
+| Key   | Result                                   |
+| ----- | ---------------------------------------- |
+| `%`   | Split the pane left and right            |
+| `"`   | Split the pane top and bottom            |
+| Arrow | Go to the next pane in that direction    |
+| `z`   | Make the pane full size, or normal again |
+| `c`   | Make a new window                        |
+| `d`   | Detach. The programs continue            |
+
+In LazyVim, push `Space` and wait. A menu shows all the commands.
+
+### 4.4 Commands
+
+| Command          | Result                                                          |
+| ---------------- | --------------------------------------------------------------- |
+| `sizes`          | Shows the sizes that agree with `VM_SIZE_PREFIX`, smallest first |
+| `up`             | Creates the network, the VM and Bastion. Starts the dev setup   |
+| `stage`          | Sends the dev setup again. Windows: it runs at the next sign-in. Ubuntu: it runs now |
+| `connect`        | Shows the Azure portal link for a Bastion session               |
+| `tag`            | Applies `MANAGED_BY` and `TAGS` to the resources again          |
+| `status`         | Shows the OS, the size, the power state and the private IP address |
+| `start`          | Starts the VM                                                   |
+| `stop`           | Stops and deallocates the VM. The compute cost stops            |
+| `down [--yes]`   | Deletes the VM, Bastion and the network that `up` created       |
 
 ## 5. The Foundry resource (foundry.sh)
 
@@ -171,9 +197,9 @@ To use different extensions, use the `-Extensions` parameter.
    ./foundry.sh list
    ```
 
-### 5.2 Export the connection data
+### 5.2 Send the connection data to the VM
 
-1. Write the connection data to files:
+1. Write the connection data to files in Cloud Shell:
 
    ```sh
    ./foundry.sh export
@@ -182,28 +208,34 @@ To use different extensions, use the `-Extensions` parameter.
    The script writes two files to `FOUNDRY_OUT_DIR`. The default is a directory
    in `/tmp`. Cloud Shell deletes `/tmp` when the session ends.
 
-   - `foundry.env` contains the endpoints, the API key, the deployments, their
-     capacity and rate limits, and the quota for each deployed model.
+   - `foundry-connection.env` contains the endpoints, the API key, the
+     deployments, their capacity and rate limits, and the quota for each
+     deployed model.
    - `copilot-models.json` contains the OpenAI-format deployments in the format
      that VS Code uses for Azure models. It does not contain the API key.
 
-2. Optional: copy the two files to the VM:
+2. Copy the files to the VM:
 
    ```sh
-   ./foundry.sh push
+   ./foundry.sh push-to-sandbox
    ```
 
-   The script writes them to `C:\setup`. Only Administrators and SYSTEM can
-   read them.
+   The script uses the VM values in `azure.env`. If they are empty, or if the
+   VM does not exist, the script stops and copies nothing.
 
-3. On the VM, in PowerShell as administrator, set the values as user
-   environment variables:
+   - Windows: the files go to `C:\setup`. Only Administrators and SYSTEM can
+     read them.
+   - Ubuntu: `foundry-connection.env` goes to `~/.config/foundry` (mode 600).
+     Each new login shell reads the values.
+
+3. Windows only: on the VM, in PowerShell as administrator, set the values as
+   user environment variables:
 
    ```powershell
-   C:\setup\setup.ps1 -FoundryEnv C:\setup\foundry.env
+   C:\setup\setup-windows.ps1 -FoundryEnv C:\setup\foundry-connection.env
    ```
 
-4. In VS Code, add the models to Copilot:
+4. Windows only: add the models to Copilot in VS Code:
    1. Run the command `Chat: Manage Language Models`.
    2. Select `Add Models`, then select `Azure`.
    3. When VS Code opens `chatLanguageModels.json`, paste the contents of
@@ -228,28 +260,42 @@ suggestions always use the GitHub Copilot service.
 | `deploy`                   | Deploys `FOUNDRY_DEPLOYMENTS`, or asks which models to use |
 | `list`                     | Shows the deployments, capacity, state and rate limits    |
 | `undeploy <name>`          | Deletes one deployment                                    |
-| `export`                   | Writes `foundry.env` and `copilot-models.json`            |
-| `push`                     | Copies the two files to `C:\setup` on the VM              |
-| `clean`                    | Deletes the two files from Cloud Shell                    |
+| `export`                   | Writes `foundry-connection.env` and `copilot-models.json` |
+| `push-to-sandbox`          | Copies the files to the VM                                |
+| `clean`                    | Deletes the files from Cloud Shell                        |
 | `down [--yes] [--purge]`   | Deletes the resource. `--purge` also removes the soft-deleted copy |
 
-### 5.4 Remove the resource
+## 6. Clean-up (clean.sh)
 
-1. Remove the resource:
+Use `clean.sh` after the `down` commands, or in their place. It finds:
+
+- The resource groups `RG` and `FOUNDRY_RG`, with all their contents.
+- Resource groups and resources with the tag `managed-by=<MANAGED_BY>`, in
+  all of the subscription.
+- A soft-deleted Foundry resource with the name `FOUNDRY_NAME`. The script
+  purges it, so that you can use the name again.
+- The exported Foundry files in Cloud Shell.
+
+1. Show what the script will delete:
 
    ```sh
-   ./foundry.sh down --purge
+   ./clean.sh --dry-run
    ```
 
-2. Type the resource name to confirm.
+2. Delete it:
 
-Azure keeps a deleted Foundry resource in a soft-deleted state. The name stays
-reserved until you purge it. Use `--purge` if you want to use the same name
-again.
+   ```sh
+   ./clean.sh
+   ```
 
-## 6. Operation
+3. Type `delete` to confirm.
 
-### 6.1 Size selection (vm.sh)
+The script deletes each resource group that it shows with all its contents,
+also resources that the scripts did not create.
+
+## 7. Operation
+
+### 7.1 Size selection
 
 If `VM_SIZE` is `auto`, the script selects one size. The size must agree with
 these conditions:
@@ -261,123 +307,80 @@ these conditions:
 
 From these sizes, the script selects the size with the fewest vCPUs. If two
 sizes have the same number of vCPUs, it selects the size with less memory.
-
 The script does not select constrained-core sizes. The names of these sizes
 contain `-`. Their cost is the same as the cost of the full-core size.
 
-If you set `VM_SIZE` to a size name, the script uses that size.
+If you set `VM_SIZE` to a size name, the script uses that size. Azure can
+refuse a size that the `sizes` command shows. If this occurs, set `VM_SIZE`
+to a different size, or change `VM_SIZE_PREFIX`.
 
-NOTE: Azure can refuse a size that the `sizes` command shows. If this occurs,
-set `VM_SIZE` to a different size, or change `VM_SIZE_PREFIX`.
+### 7.2 Network
 
-### 6.2 Network (vm.sh)
+- The VM has a private IP address only.
+- Subnets in new Azure virtual networks have no route to the internet. The
+  script turns on default outbound access for the VM subnet. Thus the VM can
+  download packages. This costs nothing.
+- The network security group permits RDP (Windows) or SSH (Ubuntu) to the
+  private address. Only the virtual network and Bastion can reach that
+  address.
+- Bastion Developer is free. It uses shared infrastructure, and it does not
+  need a subnet or a public IP address. You connect through the Azure portal.
+  It connects to one VM at a time.
 
-The `up` command creates the network security group before it creates the VM.
-Thus the RDP port is never open to all addresses.
+### 7.3 How the values get to the VM
 
-The group has one inbound rule. The rule permits TCP port 3389 from
-`RDP_SOURCE` only.
+The setup scripts in the repository do not change. `sandbox.sh` writes the
+values from `azure.env` to a separate data file and sends the data file with
+the script:
 
-The script refuses these sources: `*`, `Internet`, `Any` and `0.0.0.0/0`. To
-use one of them, set `ALLOW_ANY_RDP=1`.
+- Windows: `setup-config.json` (JSON, written with `jq`).
+- Ubuntu: `setup.env` (Bash assignments, written with `printf %q`).
 
-The public IP address is a static Standard SKU address. The address does not
-change when you stop the VM.
+Thus a value with quotes, `/`, `&` or spaces cannot change the script.
 
-### 6.3 Model deployments (foundry.sh)
+Windows receives the files through `az vm run-command`, which runs as SYSTEM.
+As SYSTEM, winget does not always operate correctly. Thus the setup runs in a
+task at the sign-in of `ADMIN_USER`, as that user, with administrator rights.
 
-Each entry in `FOUNDRY_DEPLOYMENTS` has the format `model[:version[:capacity]]`:
+Ubuntu receives the files in cloud-init custom data. `sandbox.sh stage` sends
+them through `az vm run-command`.
 
-- If there is no version, the script uses the latest version in the catalog.
-- If there is no capacity, the script uses the default capacity of
-  `FOUNDRY_SKU` for that model.
-- The deployment name is the model name.
-
-If a deployment exists and its state is `Succeeded`, the script does not
-deploy it again.
-
-Anthropic models need three more values: `FOUNDRY_ORG_NAME`,
-`FOUNDRY_INDUSTRY` and `FOUNDRY_COUNTRY`. The `az cognitiveservices account
-deployment create` command cannot send these values. Thus the script sends an
-Azure Resource Manager request with `az rest` for these models. The API version
-is `FOUNDRY_API_VERSION`.
-
-The `up` command always turns on project management. You cannot turn it on
-after Azure creates the resource.
-
-### 6.4 Tags
+### 7.4 Tags
 
 The scripts add these tags to each resource that they create:
 
 - `managed-by`, with the value of `MANAGED_BY`. The default value is
-  `cloud-azure-vm`.
+  `cloud-azure`.
 - Each `key=value` entry in the `TAGS` array.
 
-The `az vm create` command adds tags to the VM only. Thus `vm.sh up` then adds
-the tags to the OS disk, the NIC, the public IP address, the virtual network,
-the network security group and the auto-shutdown schedule. The `vm.sh tag`
-command does this step again. Use it after you change `TAGS`.
-
 The tag step merges the tags. It does not remove a tag that you remove from
-`TAGS`.
+`TAGS`. The scripts add tags to a resource group only if a script creates the
+group. Do not put `managed-by` in `TAGS`. Use `MANAGED_BY`.
 
-The scripts add tags to a resource group only if a script creates the group.
-They do not change the tags of a group that exists.
+### 7.5 Removal
 
-Do not put `managed-by` in `TAGS`. Use `MANAGED_BY`.
-
-### 6.5 Configuration in the VM
-
-The `az vm run-command` command runs as SYSTEM. As SYSTEM, winget does not
-always operate correctly. Thus `vm.sh up` only writes `setup.ps1` to
-`C:\setup`. You run the script yourself.
-
-`setup.ps1` does these steps:
-
-1. It installs each package in `-Packages` for all users. If a package has no
-   installer for all users, it installs the package for the current user.
-2. It does not install a package again if the package is already installed.
-3. It installs each VS Code extension in `-Extensions` that is not installed.
-4. It sets the time zone, long paths, Server Manager and Explorer.
-5. It sets the global git settings.
-6. With `-FoundryEnv`, it sets each `NAME='value'` line of the file as a user
-   environment variable. It shows the names only, not the values.
-7. It writes a log to `C:\setup\setup.log`.
-
-When `foundry.sh push` copies a file, the run-command script contains the file
-in Base64. After it writes the file, the script tries to delete its own copy
-from the VM.
-
-### 6.6 Removal
-
-The `vm.sh down` command removes only the resources that `vm.sh up` created.
-It finds them by name:
-
-- The VM, its OS disk and its NIC
-- The auto-shutdown schedule
-- The public IP address
-- The virtual network
-- The network security group
+`sandbox.sh down` deletes the VM with its OS disk and NIC, the auto-shutdown
+schedule, Bastion, the virtual network and the network security group. It
+finds them by name.
 
 Each `down` command removes its resource group only if these two conditions
 are true:
 
-- The `managed-by` tag of the resource group has the value of `MANAGED_BY`.
-  The `up` commands add this tag only to a group that they create.
-- The resource group is empty after the removal.
+- The `managed-by` tag of the group has the value of `MANAGED_BY`.
+- The group is empty after the removal.
 
-The `down` commands do not remove other resources in the resource group.
+`clean.sh` removes the groups without these conditions (Section 6).
 
-## 7. Secrets
+## 8. Secrets
 
-The script does not keep the admin password. You type the password when the
-script asks for it.
-
-The Azure CLI accepts the password only as an argument. Thus the password shows
-in the Cloud Shell process list while `az vm create` runs.
-
-`foundry.env` contains the Foundry API key. `foundry.sh clean` deletes it from
-Cloud Shell. `foundry.sh down` deletes the resource, and the key then stops
-operating.
-
-Do not commit `azure.env`.
+- The scripts do not keep the VM password. You type it when `up` asks for it.
+  The Azure CLI accepts the password only as an argument. Thus the password
+  shows in the Cloud Shell process list while `az vm create` runs.
+- `GIT_TOKEN` must be a personal access token. GitHub and Azure DevOps do not
+  accept account passwords for git over HTTPS. After a successful setup, the
+  scripts remove the token from the data file on the VM. The token stays in
+  the git credential store of `ADMIN_USER`.
+- `foundry-connection.env` contains the Foundry API key. `foundry.sh clean`
+  deletes it from Cloud Shell. `foundry.sh down` deletes the resource, and
+  the key then stops operating.
+- Do not commit `azure.env`.

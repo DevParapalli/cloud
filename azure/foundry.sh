@@ -18,7 +18,7 @@ Commands:
   list               Show the deployments, their capacity and rate limits
   undeploy NAME      Delete one deployment
   export             Write endpoint, key, deployments and limits to a local file
-  push               Copy the exported files to the VM in C:\setup
+  push-to-sandbox    Copy the exported files to the sandbox VM
   clean              Delete the exported files from this shell
   down [--yes] [--purge]
                      Delete the Foundry resource. --purge also removes the
@@ -247,7 +247,7 @@ cmd_undeploy() {
 }
 
 # Writes two files to FOUNDRY_OUT_DIR:
-#   foundry.env          endpoint, key, deployments, rate limits and quota
+#   foundry-connection.env  endpoint, key, deployments, rate limits and quota
 #   copilot-models.json  Azure models for VS Code (Chat: Manage Language Models)
 cmd_export() {
   local endpoint openai_endpoint key="" deployments usage
@@ -262,7 +262,7 @@ cmd_export() {
   usage="$(az cognitiveservices usage list --location "$FOUNDRY_LOCATION" -o json 2>/dev/null || printf '[]')"
 
   (umask 077 && mkdir -p "$FOUNDRY_OUT_DIR")
-  local env_file="$FOUNDRY_OUT_DIR/foundry.env" models_file="$FOUNDRY_OUT_DIR/copilot-models.json"
+  local env_file="$FOUNDRY_OUT_DIR/foundry-connection.env" models_file="$FOUNDRY_OUT_DIR/copilot-models.json"
   (
     umask 077
     {
@@ -303,14 +303,38 @@ cmd_export() {
   log "wrote $models_file ($(jq '.[0].models | length' "$models_file") OpenAI-format deployment(s))"
 }
 
-cmd_push() {
-  : "${RG:?RG is not set (the VM resource group)}" "${VM_NAME:?VM_NAME is not set}"
-  local env_file="$FOUNDRY_OUT_DIR/foundry.env" models_file="$FOUNDRY_OUT_DIR/copilot-models.json"
+# Copies the exported files to the sandbox VM that the sandbox section of the
+# config names. Refuses when that section is empty or the VM does not exist.
+# Windows: C:\setup, readable by Administrators and SYSTEM only.
+# Ubuntu: ~/.config/foundry of ADMIN_USER, mode 600. The login shell reads it.
+cmd_push_to_sandbox() {
+  local env_file="$FOUNDRY_OUT_DIR/foundry-connection.env" models_file="$FOUNDRY_OUT_DIR/copilot-models.json"
+  if [[ -z "${RG:-}" || -z "${VM_NAME:-}" || -z "${ADMIN_USER:-}" ]]; then
+    die "no sandbox in the config (RG, VM_NAME and ADMIN_USER are needed); nothing pushed"
+  fi
+  local os
+  os="$(az vm show --resource-group "$RG" --name "$VM_NAME" --query storageProfile.osDisk.osType -o tsv 2>/dev/null || true)"
+  [[ -n "$os" ]] || die "VM $VM_NAME not found in $RG; nothing pushed"
   [[ -f "$env_file" ]] || die "nothing to push; run: foundry.sh export"
-  log "copying Foundry files to $VM_NAME (readable by Administrators and SYSTEM only)"
-  vm_put_file "$RG" "$VM_NAME" "$env_file" 'C:\setup\foundry.env' private
-  vm_put_file "$RG" "$VM_NAME" "$models_file" 'C:\setup\copilot-models.json' private
-  log "next, on the VM: C:\\setup\\setup.ps1 -FoundryEnv C:\\setup\\foundry.env"
+
+  local dir script
+  dir="$(mktemp -d)"
+  script="$dir/push"
+  if [[ "${os,,}" == windows ]]; then
+    {
+      ps_write_file "$env_file" 'C:\setup\foundry-connection.env' private
+      ps_write_file "$models_file" 'C:\setup\copilot-models.json' private
+    } >"$script"
+    log "copying the Foundry files to C:\\setup on $VM_NAME"
+    vm_run_script "$RG" "$VM_NAME" "$script" windows
+    log "next, on the VM: C:\\setup\\setup-windows.ps1 -FoundryEnv C:\\setup\\foundry-connection.env"
+  else
+    sh_write_file "$env_file" "/home/$ADMIN_USER/.config/foundry/foundry-connection.env" "$ADMIN_USER" >"$script"
+    log "copying foundry-connection.env to ~/.config/foundry on $VM_NAME"
+    vm_run_script "$RG" "$VM_NAME" "$script" linux
+    log "new login shells on $VM_NAME read the values; in an open shell, run: exec bash"
+  fi
+  rm -rf "$dir"
 }
 
 cmd_clean() {
@@ -347,7 +371,7 @@ main() {
   local cmd="${1:-}"
   shift || true
   case "$cmd" in
-    up | models | deploy | list | undeploy | export | push | clean | down) ;;
+    up | models | deploy | list | undeploy | export | push-to-sandbox | clean | down) ;;
     '' | -h | --help | help) usage; return ;;
     *) usage >&2; die "unknown command: $cmd" ;;
   esac
@@ -360,7 +384,7 @@ main() {
     list) cmd_list ;;
     undeploy) cmd_undeploy "$@" ;;
     export) cmd_export ;;
-    push) cmd_push ;;
+    push-to-sandbox) cmd_push_to_sandbox ;;
     clean) cmd_clean ;;
     down) cmd_down "$@" ;;
   esac

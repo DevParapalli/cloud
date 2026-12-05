@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# Sets up a new Ubuntu Server VM for development work. Runs as root, from
+# cloud-init at first boot, or from "sandbox.sh stage". Reads its values from
+# /opt/sandbox/setup.env, which sandbox.sh writes.
+#
+# Steps: time zone; Neovim (official release) with the LazyVim starter; Typst
+# (official release); GitHub Copilot CLI; git identity and token; clone the
+# repositories to ~/projects; tmux at login; Foundry variables at login; the
+# setup hook. Each step checks the current state first, so the script can run
+# again. Log: /var/log/sandbox-setup.log.
+set -uo pipefail
+
+env_file=/opt/sandbox/setup.env
+log_file=/var/log/sandbox-setup.log
+exec > >(tee -a "$log_file") 2>&1
+
+failed=0
+step() { printf '==> %s\n' "$*"; }
+fail() { printf 'FAILED %s\n' "$*"; failed=$((failed + 1)); }
+
+[[ $EUID -eq 0 ]] || { echo "run as root"; exit 1; }
+[[ -f "$env_file" ]] || { echo "not found: $env_file"; exit 1; }
+# shellcheck source=/dev/null
+source "$env_file"
+
+user="$ADMIN_USER"
+home="$(getent passwd "$user" | cut -d: -f6)"
+[[ -n "$home" ]] || { echo "user not found: $user"; exit 1; }
+
+case "$(uname -m)" in
+  x86_64) nvim_arch=x86_64; typst_arch=x86_64 ;;
+  aarch64) nvim_arch=arm64; typst_arch=aarch64 ;;
+  *) echo "unsupported architecture: $(uname -m)"; exit 1 ;;
+esac
+
+# Prints the GitHub release download URL for repository $1, tag $2 ("latest"
+# or a tag such as v0.12.5) and file $3.
+release_url() {
+  if [[ "$2" == latest ]]; then
+    printf 'https://github.com/%s/releases/latest/download/%s\n' "$1" "$3"
+  else
+    printf 'https://github.com/%s/releases/download/%s/%s\n' "$1" "$2" "$3"
+  fi
+}
+
+step "time zone $TIME_ZONE"
+timedatectl set-timezone "$TIME_ZONE" || fail "time zone"
+
+if [[ "$NEOVIM" == 1 ]]; then
+  step "Neovim ($NEOVIM_VERSION)"
+  tmp="$(mktemp -d)"
+  if curl -fsSL -o "$tmp/nvim.tar.gz" "$(release_url neovim/neovim "$NEOVIM_VERSION" "nvim-linux-$nvim_arch.tar.gz")" &&
+    tar -C "$tmp" -xzf "$tmp/nvim.tar.gz"; then
+    rm -rf /opt/nvim
+    mv "$tmp/nvim-linux-$nvim_arch" /opt/nvim
+    ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim
+    nvim --version | head -n 1
+  else
+    fail "Neovim download"
+  fi
+  rm -rf "$tmp"
+fi
+
+if [[ -n "$TYPST_VERSION" ]]; then
+  step "Typst ($TYPST_VERSION)"
+  tmp="$(mktemp -d)"
+  asset="typst-$typst_arch-unknown-linux-musl"
+  if curl -fsSL -o "$tmp/typst.tar.xz" "$(release_url typst/typst "$TYPST_VERSION" "$asset.tar.xz")" &&
+    tar -C "$tmp" -xJf "$tmp/typst.tar.xz"; then
+    install -m 755 "$tmp/$asset/typst" /usr/local/bin/typst
+    typst --version
+  else
+    fail "Typst download"
+  fi
+  rm -rf "$tmp"
+fi
+
+if [[ "$COPILOT_CLI" == 1 ]]; then
+  step "GitHub Copilot CLI ${COPILOT_CLI_VERSION:-latest}"
+  installer="$(mktemp)"
+  if curl -fsSL -o "$installer" https://gh.io/copilot-install; then
+    if [[ -n "$COPILOT_CLI_VERSION" ]]; then
+      PREFIX=/usr/local VERSION="$COPILOT_CLI_VERSION" bash "$installer" || fail "Copilot CLI install"
+    else
+      PREFIX=/usr/local bash "$installer" || fail "Copilot CLI install"
+    fi
+  else
+    fail "Copilot CLI installer download"
+  fi
+  rm -f "$installer"
+fi
+
+# Git credentials for each host in the repository list, in git's plain-text
+# store (~/.git-credentials, mode 600). Values are URL-encoded.
+credentials=""
+if [[ -n "$GIT_TOKEN" ]]; then
+  enc() { python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"; }
+  git_user="${GIT_USERNAME:-git}"
+  declare -A seen=()
+  for url in "${GIT_REPOS[@]}"; do
+    host="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.urlsplit(sys.argv[1]).hostname or "")' "$url")"
+    [[ -n "$host" && -z "${seen[$host]:-}" ]] || continue
+    seen[$host]=1
+    credentials+="https://$(enc "$git_user"):$(enc "$GIT_TOKEN")@$host"$'\n'
+  done
+fi
+
+step "user setup for $user"
+repos_list="$(printf '%s\n' "${GIT_REPOS[@]}")"
+runuser -u "$user" -- env HOME="$home" \
+  GIT_AUTHOR_NAME="$GIT_AUTHOR_NAME" GIT_AUTHOR_EMAIL="$GIT_AUTHOR_EMAIL" \
+  CREDENTIALS="$credentials" REPOS_LIST="$repos_list" \
+  NEOVIM="$NEOVIM" LAZYVIM="$LAZYVIM" TMUX_AUTOATTACH="$TMUX_AUTOATTACH" SETUP_HOOK="$SETUP_HOOK" \
+  bash -s <<'USER_SETUP'
+set -uo pipefail
+failed=0
+fail() { printf 'FAILED %s\n' "$*"; failed=$((failed + 1)); }
+cd "$HOME"
+
+git config --global init.defaultBranch main
+[[ -n "$GIT_AUTHOR_NAME" ]] && git config --global user.name "$GIT_AUTHOR_NAME"
+[[ -n "$GIT_AUTHOR_EMAIL" ]] && git config --global user.email "$GIT_AUTHOR_EMAIL"
+if [[ -n "$CREDENTIALS" ]]; then
+  git config --global credential.helper store
+  umask 077
+  touch "$HOME/.git-credentials"
+  while IFS= read -r line; do
+    [[ -z "$line" ]] && continue
+    grep -qxF "$line" "$HOME/.git-credentials" || printf '%s\n' "$line" >>"$HOME/.git-credentials"
+  done <<<"$CREDENTIALS"
+  chmod 600 "$HOME/.git-credentials"
+  umask 022
+  echo "git credentials stored"
+fi
+
+if [[ "$NEOVIM" == 1 && "$LAZYVIM" == 1 && ! -e "$HOME/.config/nvim" ]]; then
+  mkdir -p "$HOME/.config"
+  if git clone --depth 1 https://github.com/LazyVim/starter "$HOME/.config/nvim"; then
+    rm -rf "$HOME/.config/nvim/.git"
+    echo "LazyVim starter installed; plugins install at the first start of nvim"
+  else
+    fail "LazyVim starter clone"
+  fi
+fi
+
+mkdir -p "$HOME/projects"
+while IFS= read -r url; do
+  [[ -z "$url" ]] && continue
+  name="${url%/}"; name="${name##*/}"; name="${name%.git}"
+  if [[ -e "$HOME/projects/$name" ]]; then
+    echo "present $HOME/projects/$name"
+  elif git clone "$url" "$HOME/projects/$name"; then
+    echo "cloned $url"
+  else
+    fail "git clone $url"
+  fi
+done <<<"$REPOS_LIST"
+
+# Login shell additions, each between markers so that a second run replaces it.
+add_block() {
+  local name=$1 body=$2 rc="$HOME/.bashrc"
+  sed -i "/^# >>> sandbox $name >>>$/,/^# <<< sandbox $name <<<$/d" "$rc"
+  printf '# >>> sandbox %s >>>\n%s\n# <<< sandbox %s <<<\n' "$name" "$body" "$name" >>"$rc"
+}
+add_block foundry '[ -f "$HOME/.config/foundry/foundry-connection.env" ] && { set -a; . "$HOME/.config/foundry/foundry-connection.env"; set +a; }'
+if [[ "$TMUX_AUTOATTACH" == 1 ]]; then
+  # Each interactive SSH login joins the same tmux session, "main".
+  add_block tmux 'if [ -z "${TMUX:-}" ] && [ -n "${SSH_CONNECTION:-}" ] && [[ $- == *i* ]] && command -v tmux >/dev/null; then exec tmux new -A -s main; fi'
+else
+  sed -i '/^# >>> sandbox tmux >>>$/,/^# <<< sandbox tmux <<<$/d' "$HOME/.bashrc"
+fi
+
+if [[ -n "$SETUP_HOOK" ]]; then
+  hook="$HOME/projects/$SETUP_HOOK"
+  if [[ -f "$hook" ]]; then
+    echo "running setup hook $hook"
+    bash "$hook" || fail "setup hook"
+  else
+    fail "setup hook not found: $hook"
+  fi
+fi
+exit "$failed"
+USER_SETUP
+user_failed=$?
+failed=$((failed + user_failed))
+
+# The token is now in ~/.git-credentials; remove it from the setup values.
+sed -i 's/^GIT_TOKEN=.*/GIT_TOKEN=/' "$env_file"
+
+if (( failed > 0 )); then
+  echo "setup finished with $failed failure(s); see the lines marked FAILED in $log_file"
+  exit 1
+fi
+touch /opt/sandbox/setup.done
+echo "setup finished"
