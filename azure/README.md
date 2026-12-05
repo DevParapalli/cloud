@@ -85,15 +85,15 @@ network in the Azure portal.
 The setup starts automatically when you sign in for the first time. A
 PowerShell window shows the progress. The setup does these steps:
 
-1. It installs the packages in `WINGET_PACKAGES`. The default packages are
+1. It installs the packages in `WINDOWS_WINGET_PACKAGES`. The default packages are
    Git, VS Code and Typst.
-2. It installs the VS Code extensions in `VSCODE_EXTENSIONS`. The defaults are
+2. It installs the VS Code extensions in `WINDOWS_VSCODE_EXTENSIONS`. The defaults are
    GitHub Copilot Chat, PowerShell, Tinymist (Typst), Python, Ruff, Even
    Better TOML, YAML, ShellCheck and EditorConfig.
 3. It sets the time zone, long paths, Server Manager and Explorer.
 4. It sets the git identity and stores `GIT_TOKEN` in Git Credential Manager.
 5. It clones `GIT_REPOS` to `Desktop\Projects`.
-6. It runs `SETUP_HOOK_WINDOWS`, if you set it.
+6. It runs `WINDOWS_SETUP_HOOK`, if you set it.
 
 After a successful setup, the script removes the token from
 `C:\setup\setup-config.json` and does not start again. If a step fails, the
@@ -113,12 +113,12 @@ C:\setup\setup-windows.ps1
 cloud-init runs the setup at the first start of the VM. The setup does these
 steps:
 
-1. It installs the packages in `APT_PACKAGES`. The defaults include git,
+1. It installs the packages in `LINUX_APT_PACKAGES`. The defaults include git,
    tmux, build-essential, ripgrep and fd-find.
 2. It installs Neovim from the official release, and the LazyVim starter
    configuration. The plugins install when you start `nvim` for the first
    time.
-3. It installs Typst from the official release, if `TYPST_VERSION` is set.
+3. It installs Typst from the official release, if `LINUX_TYPST_VERSION` is set.
    The default is no Typst.
 4. It installs the GitHub Copilot CLI. Start it with `copilot`. It asks you to
    sign in with `/login` at the first start.
@@ -127,7 +127,7 @@ steps:
 6. It clones `GIT_REPOS` to `~/projects`.
 7. It makes each SSH sign-in join the same tmux session, `main`. A Bastion
    session that closes does not stop the programs in tmux.
-8. It runs `SETUP_HOOK_LINUX`, if you set it.
+8. It runs `LINUX_SETUP_HOOK`, if you set it.
 
 The log is `/var/log/sandbox-setup.log`. To run the setup again:
 

@@ -83,7 +83,7 @@ write_config 'SANDBOX_OS="macos"'
 expect_not "config: unknown SANDBOX_OS rejected" quiet "$sandbox" sizes
 write_config 'ADMIN_USER="Admin User"'
 expect_not "config: bad ADMIN_USER rejected" quiet "$sandbox" sizes
-write_config 'APT_PACKAGES=("git; rm -rf /")'
+write_config 'LINUX_APT_PACKAGES=("git; rm -rf /")'
 expect_not "config: bad apt package name rejected" quiet "$sandbox" sizes
 write_config 'TAGS=("managed-by=x")'
 expect_not "tags: managed-by in TAGS rejected" quiet "$sandbox" sizes
@@ -150,8 +150,8 @@ write_config 'SANDBOX_OS="linux"
 GIT_AUTHOR_NAME="Jane Doe"
 GIT_TOKEN="tok '"'"'quote"
 GIT_REPOS=("https://github.com/example/one.git" "https://dev.azure.com/org/p/_git/two")
-APT_PACKAGES=("git" "tmux")
-NEOVIM_VERSION="v0.12.5"'
+LINUX_APT_PACKAGES=("git" "tmux")
+LINUX_NEOVIM_VERSION="v0.12.5"'
 "$sandbox" up <<<"$password" >/dev/null 2>&1 && status=0 || status=$?
 expect "up linux: succeeds (exit $status)" test "$status" -eq 0
 expect "up linux: Ubuntu image" logged '^vm|create|.*--image|Canonical:ubuntu-24_04-lts:server:latest|'

@@ -61,35 +61,35 @@ load_config() {
   GIT_USERNAME="${GIT_USERNAME-}"
   GIT_TOKEN="${GIT_TOKEN-}"
   require_array GIT_REPOS
-  SETUP_HOOK_WINDOWS="${SETUP_HOOK_WINDOWS-}"
-  SETUP_HOOK_LINUX="${SETUP_HOOK_LINUX-}"
+  WINDOWS_SETUP_HOOK="${WINDOWS_SETUP_HOOK-}"
+  LINUX_SETUP_HOOK="${LINUX_SETUP_HOOK-}"
   # Windows.
-  if ! declare -p WINGET_PACKAGES >/dev/null 2>&1; then
-    WINGET_PACKAGES=("Git.Git" "Microsoft.VisualStudioCode" "Typst.Typst")
+  if ! declare -p WINDOWS_WINGET_PACKAGES >/dev/null 2>&1; then
+    WINDOWS_WINGET_PACKAGES=("Git.Git" "Microsoft.VisualStudioCode" "Typst.Typst")
   fi
-  if ! declare -p VSCODE_EXTENSIONS >/dev/null 2>&1; then
-    VSCODE_EXTENSIONS=("GitHub.copilot-chat" "ms-vscode.powershell" "myriad-dreamin.tinymist" "ms-python.python" "charliermarsh.ruff" "tamasfe.even-better-toml" "redhat.vscode-yaml" "timonwong.shellcheck" "EditorConfig.EditorConfig")
+  if ! declare -p WINDOWS_VSCODE_EXTENSIONS >/dev/null 2>&1; then
+    WINDOWS_VSCODE_EXTENSIONS=("GitHub.copilot-chat" "ms-vscode.powershell" "myriad-dreamin.tinymist" "ms-python.python" "charliermarsh.ruff" "tamasfe.even-better-toml" "redhat.vscode-yaml" "timonwong.shellcheck" "EditorConfig.EditorConfig")
   fi
-  require_array WINGET_PACKAGES
-  require_array VSCODE_EXTENSIONS
-  TIME_ZONE_WINDOWS="${TIME_ZONE_WINDOWS:-India Standard Time}"
+  require_array WINDOWS_WINGET_PACKAGES
+  require_array WINDOWS_VSCODE_EXTENSIONS
+  WINDOWS_TIME_ZONE="${WINDOWS_TIME_ZONE:-India Standard Time}"
   # Ubuntu.
-  if ! declare -p APT_PACKAGES >/dev/null 2>&1; then
-    APT_PACKAGES=("git" "tmux" "curl" "ca-certificates" "xz-utils" "unzip" "build-essential" "ripgrep" "fd-find")
+  if ! declare -p LINUX_APT_PACKAGES >/dev/null 2>&1; then
+    LINUX_APT_PACKAGES=("git" "tmux" "curl" "ca-certificates" "xz-utils" "unzip" "build-essential" "ripgrep" "fd-find")
   fi
-  require_array APT_PACKAGES
+  require_array LINUX_APT_PACKAGES
   local pkg
-  for pkg in "${APT_PACKAGES[@]}"; do
+  for pkg in "${LINUX_APT_PACKAGES[@]}"; do
     [[ "$pkg" =~ ^[a-z0-9][a-z0-9.+-]*$ ]] || die "not an apt package name: $pkg"
   done
-  TIME_ZONE_LINUX="${TIME_ZONE_LINUX:-Asia/Kolkata}"
-  NEOVIM="${NEOVIM:-1}"
-  NEOVIM_VERSION="${NEOVIM_VERSION:-latest}"
-  LAZYVIM="${LAZYVIM:-1}"
-  TYPST_VERSION="${TYPST_VERSION-}"
-  COPILOT_CLI="${COPILOT_CLI:-1}"
-  COPILOT_CLI_VERSION="${COPILOT_CLI_VERSION-}"
-  TMUX_AUTOATTACH="${TMUX_AUTOATTACH:-1}"
+  LINUX_TIME_ZONE="${LINUX_TIME_ZONE:-Asia/Kolkata}"
+  LINUX_NEOVIM="${LINUX_NEOVIM:-1}"
+  LINUX_NEOVIM_VERSION="${LINUX_NEOVIM_VERSION:-latest}"
+  LINUX_LAZYVIM="${LINUX_LAZYVIM:-1}"
+  LINUX_TYPST_VERSION="${LINUX_TYPST_VERSION-}"
+  LINUX_COPILOT_CLI="${LINUX_COPILOT_CLI:-1}"
+  LINUX_COPILOT_CLI_VERSION="${LINUX_COPILOT_CLI_VERSION-}"
+  LINUX_TMUX_AUTOATTACH="${LINUX_TMUX_AUTOATTACH:-1}"
 
   nsg="${VM_NAME}-nsg"
   vnet="${VM_NAME}-vnet"
@@ -220,13 +220,13 @@ create_bastion() {
 # Writes the Windows setup configuration as JSON to file $1.
 write_windows_config() {
   jq -n \
-    --argjson packages "$(json_array "${WINGET_PACKAGES[@]}")" \
-    --argjson extensions "$(json_array "${VSCODE_EXTENSIONS[@]}")" \
+    --argjson packages "$(json_array "${WINDOWS_WINGET_PACKAGES[@]}")" \
+    --argjson extensions "$(json_array "${WINDOWS_VSCODE_EXTENSIONS[@]}")" \
     --argjson repos "$(json_array "${GIT_REPOS[@]}")" \
-    --arg timeZone "$TIME_ZONE_WINDOWS" \
+    --arg timeZone "$WINDOWS_TIME_ZONE" \
     --arg gitName "$GIT_AUTHOR_NAME" --arg gitEmail "$GIT_AUTHOR_EMAIL" \
     --arg gitUsername "$GIT_USERNAME" --arg gitToken "$GIT_TOKEN" \
-    --arg hook "$SETUP_HOOK_WINDOWS" \
+    --arg hook "$WINDOWS_SETUP_HOOK" \
     '{ packages: $packages, extensions: $extensions, repos: $repos, timeZone: $timeZone,
        gitName: $gitName, gitEmail: $gitEmail, gitUsername: $gitUsername, gitToken: $gitToken,
        hook: $hook }' >"$1"
@@ -236,17 +236,17 @@ write_windows_config() {
 write_linux_env() {
   {
     printf 'ADMIN_USER=%q\n' "$ADMIN_USER"
-    printf 'TIME_ZONE=%q\n' "$TIME_ZONE_LINUX"
-    printf 'NEOVIM=%q\nNEOVIM_VERSION=%q\nLAZYVIM=%q\n' "$NEOVIM" "$NEOVIM_VERSION" "$LAZYVIM"
-    printf 'TYPST_VERSION=%q\n' "$TYPST_VERSION"
-    printf 'COPILOT_CLI=%q\nCOPILOT_CLI_VERSION=%q\n' "$COPILOT_CLI" "$COPILOT_CLI_VERSION"
-    printf 'TMUX_AUTOATTACH=%q\n' "$TMUX_AUTOATTACH"
+    printf 'TIME_ZONE=%q\n' "$LINUX_TIME_ZONE"
+    printf 'NEOVIM=%q\nNEOVIM_VERSION=%q\nLAZYVIM=%q\n' "$LINUX_NEOVIM" "$LINUX_NEOVIM_VERSION" "$LINUX_LAZYVIM"
+    printf 'TYPST_VERSION=%q\n' "$LINUX_TYPST_VERSION"
+    printf 'COPILOT_CLI=%q\nCOPILOT_CLI_VERSION=%q\n' "$LINUX_COPILOT_CLI" "$LINUX_COPILOT_CLI_VERSION"
+    printf 'TMUX_AUTOATTACH=%q\n' "$LINUX_TMUX_AUTOATTACH"
     printf 'GIT_AUTHOR_NAME=%q\nGIT_AUTHOR_EMAIL=%q\n' "$GIT_AUTHOR_NAME" "$GIT_AUTHOR_EMAIL"
     printf 'GIT_USERNAME=%q\nGIT_TOKEN=%q\n' "$GIT_USERNAME" "$GIT_TOKEN"
     printf 'GIT_REPOS=('
     if (( ${#GIT_REPOS[@]} > 0 )); then printf '%q ' "${GIT_REPOS[@]}"; fi
     printf ')\n'
-    printf 'SETUP_HOOK=%q\n' "$SETUP_HOOK_LINUX"
+    printf 'SETUP_HOOK=%q\n' "$LINUX_SETUP_HOOK"
   } >"$1"
 }
 
@@ -260,7 +260,7 @@ write_cloud_init() {
     printf '#cloud-config\n'
     printf 'package_update: true\n'
     printf 'packages:\n'
-    printf '  - %s\n' "${APT_PACKAGES[@]}"
+    printf '  - %s\n' "${LINUX_APT_PACKAGES[@]}"
     printf 'write_files:\n'
     printf '  - path: /opt/sandbox/setup.env\n    permissions: "0600"\n    encoding: b64\n    content: %s\n' \
       "$(base64 -w 0 "$env_file")"
@@ -311,7 +311,7 @@ stage_linux() {
     printf 'printf %%s %q | base64 -d > /opt/sandbox/setup-linux.sh\n' "$(base64 -w 0 "$here/setup-linux.sh")"
     printf 'chmod 700 /opt/sandbox/setup-linux.sh\n'
     printf 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q'
-    printf ' %q' "${APT_PACKAGES[@]}"
+    printf ' %q' "${LINUX_APT_PACKAGES[@]}"
     printf '\n'
     printf 'bash /opt/sandbox/setup-linux.sh\n'
   } >"$script"
