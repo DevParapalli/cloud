@@ -4,7 +4,8 @@
 # /opt/sandbox/setup.env, which sandbox.sh writes.
 #
 # Steps: time zone; Neovim (official release) with the LazyVim starter; uv;
-# GitHub Copilot CLI; pnpm (for the user); git identity and token; clone the
+# GitHub Copilot CLI; Nerd Font; Starship; pnpm (for the user); Catppuccin for
+# tmux; git identity and token; clone the
 # repositories to ~/projects; tmux at login; Foundry variables at login; the
 # setup hook. Each step checks the current state first, so the script can run
 # again. Log: /var/log/sandbox-setup.log.
@@ -74,6 +75,34 @@ if [[ "$UV" == 1 ]]; then
   rm -f "$installer"
 fi
 
+if [[ -n "$NERD_FONT" ]]; then
+  font_dir="/usr/local/share/fonts/$NERD_FONT-nerd-font"
+  if compgen -G "$font_dir/*.ttf" >/dev/null; then
+    echo "present $NERD_FONT Nerd Font"
+  else
+    step "$NERD_FONT Nerd Font"
+    tmp="$(mktemp -d)"
+    if curl -fsSL -o "$tmp/font.zip" "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$NERD_FONT.zip" &&
+      mkdir -p "$font_dir" && unzip -o -q "$tmp/font.zip" '*.ttf' -d "$font_dir"; then
+      command -v fc-cache >/dev/null && fc-cache -f "$font_dir"
+    else
+      fail "$NERD_FONT Nerd Font"
+    fi
+    rm -rf "$tmp"
+  fi
+fi
+
+if [[ "$STARSHIP" == 1 ]]; then
+  step "Starship"
+  installer="$(mktemp)"
+  if curl -fsSL -o "$installer" https://starship.rs/install.sh; then
+    sh "$installer" --yes --bin-dir /usr/local/bin || fail "Starship install"
+  else
+    fail "Starship installer download"
+  fi
+  rm -f "$installer"
+fi
+
 if [[ "$COPILOT_CLI" == 1 ]]; then
   step "GitHub Copilot CLI ${COPILOT_CLI_VERSION:-latest}"
   installer="$(mktemp)"
@@ -110,6 +139,7 @@ runuser -u "$user" -- env HOME="$home" \
   GIT_AUTHOR_NAME="$GIT_AUTHOR_NAME" GIT_AUTHOR_EMAIL="$GIT_AUTHOR_EMAIL" \
   CREDENTIALS="$credentials" REPOS_LIST="$repos_list" \
   PNPM="$PNPM" PNPM_VERSION="$PNPM_VERSION" SHELL=/bin/bash \
+  STARSHIP="$STARSHIP" STARSHIP_PRESET="$STARSHIP_PRESET" TMUX_CATPPUCCIN="$TMUX_CATPPUCCIN" \
   NEOVIM="$NEOVIM" LAZYVIM="$LAZYVIM" TMUX_AUTOATTACH="$TMUX_AUTOATTACH" SETUP_HOOK="$SETUP_HOOK" \
   bash -s <<'USER_SETUP'
 set -uo pipefail
@@ -176,12 +206,34 @@ add_block() {
   sed -i "/^# >>> sandbox $name >>>$/,/^# <<< sandbox $name <<<$/d" "$rc"
   printf '# >>> sandbox %s >>>\n%s\n# <<< sandbox %s <<<\n' "$name" "$body" "$name" >>"$rc"
 }
+# A Starship preset, for example no-nerd-font: a Bastion session draws text with
+# the fonts of the client computer, which can have no Nerd Font. An existing
+# ~/.config/starship.toml is kept.
+if [[ "$STARSHIP" == 1 && -n "$STARSHIP_PRESET" && ! -e "$HOME/.config/starship.toml" ]]; then
+  mkdir -p "$HOME/.config"
+  starship preset "$STARSHIP_PRESET" -o "$HOME/.config/starship.toml" || fail "Starship preset $STARSHIP_PRESET"
+fi
+if [[ "$STARSHIP" == 1 ]]; then
+  add_block starship 'command -v starship >/dev/null && eval "$(starship init bash)"'
+fi
 add_block foundry '[ -f "$HOME/.config/foundry/foundry-connection.env" ] && { set -a; . "$HOME/.config/foundry/foundry-connection.env"; set +a; }'
 if [[ "$TMUX_AUTOATTACH" == 1 ]]; then
   # Each interactive SSH login joins the same tmux session, "main".
   add_block tmux 'if [ -z "${TMUX:-}" ] && [ -n "${SSH_CONNECTION:-}" ] && [[ $- == *i* ]] && command -v tmux >/dev/null; then exec tmux new -A -s main; fi'
 else
   sed -i '/^# >>> sandbox tmux >>>$/,/^# <<< sandbox tmux <<<$/d' "$HOME/.bashrc"
+fi
+
+# Catppuccin for tmux, with its default settings.
+if [[ "$TMUX_CATPPUCCIN" == 1 ]]; then
+  theme="$HOME/.config/tmux/plugins/catppuccin/tmux"
+  if [[ ! -d "$theme" ]]; then
+    mkdir -p "${theme%/*}"
+    git clone --depth 1 https://github.com/catppuccin/tmux "$theme" || fail "Catppuccin for tmux clone"
+  fi
+  touch "$HOME/.tmux.conf"
+  sed -i '/^# >>> sandbox catppuccin >>>$/,/^# <<< sandbox catppuccin <<<$/d' "$HOME/.tmux.conf"
+  printf '# >>> sandbox catppuccin >>>\nrun %s/catppuccin.tmux\n# <<< sandbox catppuccin <<<\n' "$theme" >>"$HOME/.tmux.conf"
 fi
 
 if [[ -n "$SETUP_HOOK" ]]; then

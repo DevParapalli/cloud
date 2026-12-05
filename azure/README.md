@@ -86,15 +86,18 @@ The setup starts automatically when you sign in for the first time. A
 PowerShell window shows the progress. The setup does these steps:
 
 1. It installs the packages in `WINDOWS_WINGET_PACKAGES`. The default packages are
-   Git, VS Code, Typst, uv and pnpm. uv manages Python versions. pnpm manages
-   Node.js versions: `pnpm env use --global lts`.
+   Git, VS Code, Typst, uv, pnpm and Starship. uv manages Python versions.
+   pnpm manages Node.js versions: `pnpm env use --global lts`.
 2. It installs the VS Code extensions in `WINDOWS_VSCODE_EXTENSIONS`. The defaults are
    GitHub Copilot Chat, PowerShell, Tinymist (Typst), Python, Ruff, Even
    Better TOML, YAML, ShellCheck and EditorConfig.
 3. It sets the time zone, long paths, Server Manager and Explorer.
-4. It sets the git identity and stores `GIT_TOKEN` in Git Credential Manager.
-5. It clones `GIT_REPOS` to `Desktop\Projects`.
-6. It runs `WINDOWS_SETUP_HOOK`, if you set it.
+4. It installs `WINDOWS_NERD_FONT` (default FiraCode Nerd Font) and sets it
+   as the VS Code terminal font. It adds Starship, with its default settings,
+   to the PowerShell profile.
+5. It sets the git identity and stores `GIT_TOKEN` in Git Credential Manager.
+6. It clones `GIT_REPOS` to `Desktop\Projects`.
+7. It runs `WINDOWS_SETUP_HOOK`, if you set it.
 
 After a successful setup, the script removes the token from
 `C:\setup\setup-config.json` and does not start again. If a step fails, the
@@ -122,14 +125,23 @@ steps:
 3. It installs uv in `/usr/local/bin`. uv manages Python versions.
 4. It installs the GitHub Copilot CLI. Start it with `copilot`. It asks you to
    sign in with `/login` at the first start.
-5. It sets the git identity and stores `GIT_TOKEN` in `~/.git-credentials`
+5. It installs `LINUX_NERD_FONT` (default FiraCode Nerd Font) and Starship.
+   Starship uses the `no-nerd-font` preset (`LINUX_STARSHIP_PRESET`), which
+   shows only plain characters.
+6. It sets the git identity and stores `GIT_TOKEN` in `~/.git-credentials`
    (mode 600).
-6. It installs pnpm for `ADMIN_USER`. pnpm manages Node.js versions:
+7. It installs pnpm for `ADMIN_USER`. pnpm manages Node.js versions:
    `pnpm env use --global lts`.
-7. It clones `GIT_REPOS` to `~/projects`.
-8. It makes each SSH sign-in join the same tmux session, `main`. A Bastion
-   session that closes does not stop the programs in tmux.
-9. It runs `LINUX_SETUP_HOOK`, if you set it.
+8. It clones `GIT_REPOS` to `~/projects`.
+9. It makes each SSH sign-in join the same tmux session, `main`. A Bastion
+   session that closes does not stop the programs in tmux. tmux uses the
+   Catppuccin theme with its default settings.
+10. It runs `LINUX_SETUP_HOOK`, if you set it.
+
+NOTE: In a Bastion session, your browser draws the terminal text with the
+fonts of your own computer. Thus Ubuntu uses the Starship preset without Nerd
+Font symbols. Windows uses the default Starship symbols, because RDP draws the
+text on the VM, which has the Nerd Font.
 
 The log is `/var/log/sandbox-setup.log`. To run the setup again:
 

@@ -10,7 +10,9 @@
     The script does these steps:
     1. It installs the winget packages in the configuration.
     2. It installs the VS Code extensions in the configuration.
-    3. It sets the time zone, long paths, Server Manager and Explorer.
+    3. It sets the time zone, long paths, Server Manager and Explorer. It
+       installs the Nerd Font, sets it as the VS Code terminal font, and adds
+       Starship to the PowerShell profile.
     4. It sets the git identity and stores the git token.
     5. It clones the repositories to Desktop\Projects.
     6. It runs the setup hook, if the configuration has one.
@@ -149,6 +151,74 @@ function Set-MachineSettings {
 # Sets the git identity. If a token is set, stores it for each host in the
 # repository list, through the configured credential helper (Git Credential
 # Manager on Git for Windows).
+# Installs Nerd Font $Name (for example FiraCode) for all users, from the
+# latest Nerd Fonts release.
+function Install-NerdFont {
+    param([string] $Name)
+    if (-not $Name) { return }
+    $fonts = Join-Path $env:windir 'Fonts'
+    if (Get-ChildItem -Path $fonts -Filter "$($Name)NerdFont-*.ttf" -ErrorAction SilentlyContinue) {
+        Write-Host "present  $Name Nerd Font"
+        return
+    }
+    $work = Join-Path $env:TEMP "nerd-font-$Name"
+    $zip = "$work.zip"
+    Invoke-WebRequest -UseBasicParsing -OutFile $zip `
+        -Uri "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$Name.zip"
+    Expand-Archive -Path $zip -DestinationPath $work -Force
+    $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
+    foreach ($file in Get-ChildItem -Path $work -Filter '*.ttf') {
+        $dest = Join-Path $fonts $file.Name
+        if (-not (Test-Path -LiteralPath $dest)) {
+            Copy-Item -LiteralPath $file.FullName -Destination $dest
+        }
+        New-ItemProperty -Path $key -Name "$($file.BaseName) (TrueType)" -Value $file.Name `
+            -PropertyType String -Force | Out-Null
+    }
+    Remove-Item -LiteralPath $zip, $work -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "install  $Name Nerd Font"
+}
+
+# Sets the VS Code terminal font to the Nerd Font, so that Starship symbols
+# show. Changes nothing if settings.json exists and cannot be read as JSON.
+function Set-VSCodeTerminalFont {
+    param([string] $Name)
+    if (-not $Name) { return }
+    $family = "$Name Nerd Font"
+    $dir = Join-Path $env:APPDATA 'Code\User'
+    $path = Join-Path $dir 'settings.json'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $settings = [pscustomobject] @{}
+    if (Test-Path -LiteralPath $path) {
+        try {
+            $settings = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+        }
+        catch {
+            Write-Host "skip     VS Code terminal font: $path is not plain JSON"
+            return
+        }
+    }
+    $settings | Add-Member -NotePropertyName 'terminal.integrated.fontFamily' -NotePropertyValue $family -Force
+    $settings | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $path -Encoding UTF8
+    Write-Host "set      VS Code terminal font: $family"
+}
+
+# Adds the Starship line to the Windows PowerShell profile of the current user.
+function Add-StarshipToProfile {
+    if (-not (Get-Command starship -ErrorAction SilentlyContinue)) {
+        Write-Host 'skip     Starship: starship is not installed'
+        return
+    }
+    $line = 'Invoke-Expression (&starship init powershell)'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $PROFILE) | Out-Null
+    if ((Test-Path -LiteralPath $PROFILE) -and (Select-String -LiteralPath $PROFILE -SimpleMatch $line -Quiet)) {
+        Write-Host 'present  Starship in the PowerShell profile'
+        return
+    }
+    Add-Content -LiteralPath $PROFILE -Value $line
+    Write-Host 'set      Starship in the PowerShell profile'
+}
+
 function Set-GitConfig {
     param($Config, [string[]] $Repos)
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -265,6 +335,12 @@ try {
     Update-SessionPath
     Install-VSCodeExtensions -Extensions $extensions
     Set-MachineSettings -TimeZone (Get-ConfigValue $config 'timeZone' '')
+    $nerdFont = Get-ConfigValue $config 'nerdFont' 'FiraCode'
+    Install-NerdFont -Name $nerdFont
+    Set-VSCodeTerminalFont -Name $nerdFont
+    if (Get-ConfigValue $config 'starship' $true) {
+        Add-StarshipToProfile
+    }
     Set-GitConfig -Config $config -Repos $repos
 
     $failed = 0

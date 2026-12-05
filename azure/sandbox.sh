@@ -65,7 +65,7 @@ load_config() {
   LINUX_SETUP_HOOK="${LINUX_SETUP_HOOK-}"
   # Windows.
   if ! declare -p WINDOWS_WINGET_PACKAGES >/dev/null 2>&1; then
-    WINDOWS_WINGET_PACKAGES=("Git.Git" "Microsoft.VisualStudioCode" "Typst.Typst" "astral-sh.uv" "pnpm.pnpm")
+    WINDOWS_WINGET_PACKAGES=("Git.Git" "Microsoft.VisualStudioCode" "Typst.Typst" "astral-sh.uv" "pnpm.pnpm" "Starship.Starship")
   fi
   if ! declare -p WINDOWS_VSCODE_EXTENSIONS >/dev/null 2>&1; then
     WINDOWS_VSCODE_EXTENSIONS=("GitHub.copilot-chat" "ms-vscode.powershell" "myriad-dreamin.tinymist" "ms-python.python" "charliermarsh.ruff" "tamasfe.even-better-toml" "redhat.vscode-yaml" "timonwong.shellcheck" "EditorConfig.EditorConfig")
@@ -73,6 +73,8 @@ load_config() {
   require_array WINDOWS_WINGET_PACKAGES
   require_array WINDOWS_VSCODE_EXTENSIONS
   WINDOWS_TIME_ZONE="${WINDOWS_TIME_ZONE:-India Standard Time}"
+  WINDOWS_NERD_FONT="${WINDOWS_NERD_FONT-FiraCode}"
+  WINDOWS_STARSHIP="${WINDOWS_STARSHIP:-1}"
   # Ubuntu.
   if ! declare -p LINUX_APT_PACKAGES >/dev/null 2>&1; then
     LINUX_APT_PACKAGES=("git" "tmux" "curl" "ca-certificates" "xz-utils" "unzip" "build-essential" "ripgrep" "fd-find")
@@ -93,6 +95,10 @@ load_config() {
   LINUX_COPILOT_CLI="${LINUX_COPILOT_CLI:-1}"
   LINUX_COPILOT_CLI_VERSION="${LINUX_COPILOT_CLI_VERSION-}"
   LINUX_TMUX_AUTOATTACH="${LINUX_TMUX_AUTOATTACH:-1}"
+  LINUX_TMUX_CATPPUCCIN="${LINUX_TMUX_CATPPUCCIN:-1}"
+  LINUX_NERD_FONT="${LINUX_NERD_FONT-FiraCode}"
+  LINUX_STARSHIP="${LINUX_STARSHIP:-1}"
+  LINUX_STARSHIP_PRESET="${LINUX_STARSHIP_PRESET-no-nerd-font}"
 
   nsg="${VM_NAME}-nsg"
   vnet="${VM_NAME}-vnet"
@@ -230,9 +236,10 @@ write_windows_config() {
     --arg gitName "$GIT_AUTHOR_NAME" --arg gitEmail "$GIT_AUTHOR_EMAIL" \
     --arg gitUsername "$GIT_USERNAME" --arg gitToken "$GIT_TOKEN" \
     --arg hook "$WINDOWS_SETUP_HOOK" \
+    --arg nerdFont "$WINDOWS_NERD_FONT" --argjson starship "$([[ "$WINDOWS_STARSHIP" == 1 ]] && echo true || echo false)" \
     '{ packages: $packages, extensions: $extensions, repos: $repos, timeZone: $timeZone,
        gitName: $gitName, gitEmail: $gitEmail, gitUsername: $gitUsername, gitToken: $gitToken,
-       hook: $hook }' >"$1"
+       hook: $hook, nerdFont: $nerdFont, starship: $starship }' >"$1"
 }
 
 # Writes the Ubuntu setup values as Bash assignments to file $1.
@@ -244,7 +251,8 @@ write_linux_env() {
     printf 'UV=%q\nUV_VERSION=%q\n' "$LINUX_UV" "$LINUX_UV_VERSION"
     printf 'PNPM=%q\nPNPM_VERSION=%q\n' "$LINUX_PNPM" "$LINUX_PNPM_VERSION"
     printf 'COPILOT_CLI=%q\nCOPILOT_CLI_VERSION=%q\n' "$LINUX_COPILOT_CLI" "$LINUX_COPILOT_CLI_VERSION"
-    printf 'TMUX_AUTOATTACH=%q\n' "$LINUX_TMUX_AUTOATTACH"
+    printf 'TMUX_AUTOATTACH=%q\nTMUX_CATPPUCCIN=%q\n' "$LINUX_TMUX_AUTOATTACH" "$LINUX_TMUX_CATPPUCCIN"
+    printf 'NERD_FONT=%q\nSTARSHIP=%q\nSTARSHIP_PRESET=%q\n' "$LINUX_NERD_FONT" "$LINUX_STARSHIP" "$LINUX_STARSHIP_PRESET"
     printf 'GIT_AUTHOR_NAME=%q\nGIT_AUTHOR_EMAIL=%q\n' "$GIT_AUTHOR_NAME" "$GIT_AUTHOR_EMAIL"
     printf 'GIT_USERNAME=%q\nGIT_TOKEN=%q\n' "$GIT_USERNAME" "$GIT_TOKEN"
     printf 'GIT_REPOS=('
