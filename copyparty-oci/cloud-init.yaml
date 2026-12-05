@@ -308,7 +308,7 @@ runcmd:
   - chown -R softserve:softserve /media/data/softserve
 
   - python3 -m venv /opt/copyparty
-  - /opt/copyparty/bin/pip install copyparty
+  - /opt/copyparty/bin/pip install "copyparty==${copyparty_version}"
 
 
   # Nginx

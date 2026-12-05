@@ -27,6 +27,11 @@ variable "certbot_email" {
   type = string
 }
 
+variable "copyparty_version" {
+  type    = string
+  default = "1.20.29"
+}
+
 variable "copyparty_password" {
   sensitive = true
 }
@@ -169,6 +174,7 @@ resource "oci_core_instance" "copyparty" {
       cpp_password         = var.copyparty_password
       soft_serve_admin_key = trimspace(file("${path.module}/oci_key.pub"))
       certbot_email        = var.certbot_email
+      copyparty_version    = var.copyparty_version
     }))
   }
 
