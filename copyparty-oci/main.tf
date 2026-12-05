@@ -36,17 +36,6 @@ variable "copyparty_password" {
   sensitive = true
 }
 
-# ── Images ────────────────────────────────────────────────────────────────────
-
-data "oci_core_images" "ubuntu_latest" {
-  compartment_id           = local.compartment_id
-  operating_system         = "Canonical Ubuntu"
-  operating_system_version = "24.04"
-  shape                    = "VM.Standard.A1.Flex"
-  sort_by                  = "TIMECREATED"
-  sort_order               = "DESC"
-}
-
 # ── VCN ───────────────────────────────────────────────────────────────────────
 
 resource "oci_core_vcn" "vcn_devparapalli" {
@@ -222,8 +211,4 @@ output "data_volume_id" {
 
 output "instance_public_ip" {
   value = oci_core_instance.copyparty.public_ip
-}
-
-output "latest_ubuntu_image_id" {
-  value = data.oci_core_images.ubuntu_latest.images[0].id
 }
