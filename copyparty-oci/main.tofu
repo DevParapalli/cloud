@@ -26,10 +26,6 @@ variable "tenancy_ocid" {
   type = string
 }
 
-variable "certbot_email" {
-  type = string
-}
-
 variable "copyparty_version" {
   type    = string
   default = "1.20.29"
@@ -72,7 +68,7 @@ resource "oci_core_route_table" "rt" {
 }
 
 # ── Security List ─────────────────────────────────────────────────────────────
-# Opens: SSH (22), copyparty default HTTP (3000), HTTPS (443)
+# Opens: SSH (22), HTTP (80), HTTPS (443)
 # Remove any ports you don't need.
 
 resource "oci_core_security_list" "sl" {
@@ -93,16 +89,6 @@ resource "oci_core_security_list" "sl" {
     tcp_options {
       min = 22
       max = 22
-    }
-  }
-
-  # Soft Serve SSH
-  ingress_security_rules {
-    protocol = "6" # TCP
-    source   = "0.0.0.0/0"
-    tcp_options {
-      min = 23231
-      max = 23231
     }
   }
 
@@ -161,12 +147,10 @@ resource "oci_core_instance" "copyparty" {
   metadata = {
     ssh_authorized_keys = file("${path.module}/oci_key.pub")
     user_data = base64encode(templatefile("${path.module}/cloud-init.yaml", {
-      cf_cert              = file("${path.module}/origin.pem")
-      cf_key               = file("${path.module}/origin.key")
-      cpp_password         = var.copyparty_password
-      soft_serve_admin_key = trimspace(file("${path.module}/oci_key.pub"))
-      certbot_email        = var.certbot_email
-      copyparty_version    = var.copyparty_version
+      cf_cert           = file("${path.module}/origin.pem")
+      cf_key            = file("${path.module}/origin.key")
+      cpp_password      = var.copyparty_password
+      copyparty_version = var.copyparty_version
     }))
   }
 
