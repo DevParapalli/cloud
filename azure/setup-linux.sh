@@ -3,8 +3,8 @@
 # cloud-init at first boot, or from "sandbox.sh stage". Reads its values from
 # /opt/sandbox/setup.env, which sandbox.sh writes.
 #
-# Steps: time zone; Neovim (official release) with the LazyVim starter;
-# GitHub Copilot CLI; git identity and token; clone the
+# Steps: time zone; Neovim (official release) with the LazyVim starter; uv;
+# GitHub Copilot CLI; pnpm (for the user); git identity and token; clone the
 # repositories to ~/projects; tmux at login; Foundry variables at login; the
 # setup hook. Each step checks the current state first, so the script can run
 # again. Log: /var/log/sandbox-setup.log.
@@ -61,6 +61,19 @@ if [[ "$NEOVIM" == 1 ]]; then
   rm -rf "$tmp"
 fi
 
+if [[ "$UV" == 1 ]]; then
+  step "uv ${UV_VERSION:-latest}"
+  installer="$(mktemp)"
+  uv_url=https://astral.sh/uv/install.sh
+  [[ -n "$UV_VERSION" ]] && uv_url="https://astral.sh/uv/$UV_VERSION/install.sh"
+  if curl -LsSf -o "$installer" "$uv_url"; then
+    UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh "$installer" || fail "uv install"
+  else
+    fail "uv installer download"
+  fi
+  rm -f "$installer"
+fi
+
 if [[ "$COPILOT_CLI" == 1 ]]; then
   step "GitHub Copilot CLI ${COPILOT_CLI_VERSION:-latest}"
   installer="$(mktemp)"
@@ -96,6 +109,7 @@ repos_list="$(printf '%s\n' "${GIT_REPOS[@]}")"
 runuser -u "$user" -- env HOME="$home" \
   GIT_AUTHOR_NAME="$GIT_AUTHOR_NAME" GIT_AUTHOR_EMAIL="$GIT_AUTHOR_EMAIL" \
   CREDENTIALS="$credentials" REPOS_LIST="$repos_list" \
+  PNPM="$PNPM" PNPM_VERSION="$PNPM_VERSION" SHELL=/bin/bash \
   NEOVIM="$NEOVIM" LAZYVIM="$LAZYVIM" TMUX_AUTOATTACH="$TMUX_AUTOATTACH" SETUP_HOOK="$SETUP_HOOK" \
   bash -s <<'USER_SETUP'
 set -uo pipefail
@@ -127,6 +141,20 @@ if [[ "$NEOVIM" == 1 && "$LAZYVIM" == 1 && ! -e "$HOME/.config/nvim" ]]; then
   else
     fail "LazyVim starter clone"
   fi
+fi
+
+# pnpm installs per user, to ~/.local/share/pnpm, and adds PNPM_HOME to
+# ~/.bashrc. It manages Node.js: "pnpm env use --global lts".
+if [[ "$PNPM" == 1 ]]; then
+  if [[ -x "$HOME/.local/share/pnpm/pnpm" ]]; then
+    echo "pnpm present"
+  elif curl -fsSL https://get.pnpm.io/install.sh -o /tmp/pnpm-install.sh &&
+    env ${PNPM_VERSION:+PNPM_VERSION="$PNPM_VERSION"} sh /tmp/pnpm-install.sh; then
+    echo "pnpm installed"
+  else
+    fail "pnpm install"
+  fi
+  rm -f /tmp/pnpm-install.sh
 fi
 
 mkdir -p "$HOME/projects"

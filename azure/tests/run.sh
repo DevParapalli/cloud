@@ -122,7 +122,7 @@ config_b64="$(grep -o 'WriteAllBytes("C:\\setup\\setup-config.json", \[Convert\]
 config_json="$(base64 -d <<<"$config_b64")"
 expect "up: config carries token unchanged" test "$(jq -r .gitToken <<<"$config_json")" = 'tok/en&1'
 expect "up: config carries repos" test "$(jq -r '.repos[0]' <<<"$config_json")" = https://github.com/example/one.git
-expect "up: config default packages" test "$(jq -r '.packages | join(",")' <<<"$config_json")" = Git.Git,Microsoft.VisualStudioCode,Typst.Typst
+expect "up: config default packages" test "$(jq -r '.packages | join(",")' <<<"$config_json")" = Git.Git,Microsoft.VisualStudioCode,Typst.Typst,astral-sh.uv,pnpm.pnpm
 expect "up: connect link looked up" logged '^vm|show|.*--query|id|'
 
 # up: Bastion Developer not available prints a warning and continues.
@@ -151,7 +151,9 @@ GIT_AUTHOR_NAME="Jane Doe"
 GIT_TOKEN="tok '"'"'quote"
 GIT_REPOS=("https://github.com/example/one.git" "https://dev.azure.com/org/p/_git/two")
 LINUX_APT_PACKAGES=("git" "tmux")
-LINUX_NEOVIM_VERSION="v0.12.5"'
+LINUX_NEOVIM_VERSION="v0.12.5"
+LINUX_UV_VERSION="0.9.5"
+LINUX_PNPM="0"'
 "$sandbox" up <<<"$password" >/dev/null 2>&1 && status=0 || status=$?
 expect "up linux: succeeds (exit $status)" test "$status" -eq 0
 expect "up linux: Ubuntu image" logged '^vm|create|.*--image|Canonical:ubuntu-24_04-lts:server:latest|'
@@ -168,7 +170,8 @@ base64 -d <<<"$env_b64" >"$work/setup.env"
   # shellcheck source=/dev/null
   source "$work/setup.env"
   [[ "$GIT_TOKEN" == "tok 'quote" ]] && [[ "${#GIT_REPOS[@]}" == 2 ]] &&
-    [[ "$GIT_AUTHOR_NAME" == "Jane Doe" ]] && [[ "$NEOVIM_VERSION" == v0.12.5 ]] && [[ "$ADMIN_USER" == devadmin ]]
+    [[ "$GIT_AUTHOR_NAME" == "Jane Doe" ]] && [[ "$NEOVIM_VERSION" == v0.12.5 ]] && [[ "$ADMIN_USER" == devadmin ]] &&
+    [[ "$UV" == 1 && "$UV_VERSION" == 0.9.5 && "$PNPM" == 0 ]]
 ) && status=0 || status=$?
 expect "up linux: setup values survive quoting" test "$status" -eq 0
 script_b64="$(awk '/path: \/opt\/sandbox\/setup-linux.sh/ { f = 1 } f && /content:/ { print $2; exit }' "$cloud_init")"

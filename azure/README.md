@@ -86,7 +86,8 @@ The setup starts automatically when you sign in for the first time. A
 PowerShell window shows the progress. The setup does these steps:
 
 1. It installs the packages in `WINDOWS_WINGET_PACKAGES`. The default packages are
-   Git, VS Code and Typst.
+   Git, VS Code, Typst, uv and pnpm. uv manages Python versions. pnpm manages
+   Node.js versions: `pnpm env use --global lts`.
 2. It installs the VS Code extensions in `WINDOWS_VSCODE_EXTENSIONS`. The defaults are
    GitHub Copilot Chat, PowerShell, Tinymist (Typst), Python, Ruff, Even
    Better TOML, YAML, ShellCheck and EditorConfig.
@@ -118,14 +119,17 @@ steps:
 2. It installs Neovim from the official release, and the LazyVim starter
    configuration. The plugins install when you start `nvim` for the first
    time.
-3. It installs the GitHub Copilot CLI. Start it with `copilot`. It asks you to
+3. It installs uv in `/usr/local/bin`. uv manages Python versions.
+4. It installs the GitHub Copilot CLI. Start it with `copilot`. It asks you to
    sign in with `/login` at the first start.
-4. It sets the git identity and stores `GIT_TOKEN` in `~/.git-credentials`
+5. It sets the git identity and stores `GIT_TOKEN` in `~/.git-credentials`
    (mode 600).
-5. It clones `GIT_REPOS` to `~/projects`.
-6. It makes each SSH sign-in join the same tmux session, `main`. A Bastion
+6. It installs pnpm for `ADMIN_USER`. pnpm manages Node.js versions:
+   `pnpm env use --global lts`.
+7. It clones `GIT_REPOS` to `~/projects`.
+8. It makes each SSH sign-in join the same tmux session, `main`. A Bastion
    session that closes does not stop the programs in tmux.
-7. It runs `LINUX_SETUP_HOOK`, if you set it.
+9. It runs `LINUX_SETUP_HOOK`, if you set it.
 
 The log is `/var/log/sandbox-setup.log`. To run the setup again:
 

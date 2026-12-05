@@ -65,7 +65,7 @@ load_config() {
   LINUX_SETUP_HOOK="${LINUX_SETUP_HOOK-}"
   # Windows.
   if ! declare -p WINDOWS_WINGET_PACKAGES >/dev/null 2>&1; then
-    WINDOWS_WINGET_PACKAGES=("Git.Git" "Microsoft.VisualStudioCode" "Typst.Typst")
+    WINDOWS_WINGET_PACKAGES=("Git.Git" "Microsoft.VisualStudioCode" "Typst.Typst" "astral-sh.uv" "pnpm.pnpm")
   fi
   if ! declare -p WINDOWS_VSCODE_EXTENSIONS >/dev/null 2>&1; then
     WINDOWS_VSCODE_EXTENSIONS=("GitHub.copilot-chat" "ms-vscode.powershell" "myriad-dreamin.tinymist" "ms-python.python" "charliermarsh.ruff" "tamasfe.even-better-toml" "redhat.vscode-yaml" "timonwong.shellcheck" "EditorConfig.EditorConfig")
@@ -86,6 +86,10 @@ load_config() {
   LINUX_NEOVIM="${LINUX_NEOVIM:-1}"
   LINUX_NEOVIM_VERSION="${LINUX_NEOVIM_VERSION:-latest}"
   LINUX_LAZYVIM="${LINUX_LAZYVIM:-1}"
+  LINUX_UV="${LINUX_UV:-1}"
+  LINUX_UV_VERSION="${LINUX_UV_VERSION-}"
+  LINUX_PNPM="${LINUX_PNPM:-1}"
+  LINUX_PNPM_VERSION="${LINUX_PNPM_VERSION-}"
   LINUX_COPILOT_CLI="${LINUX_COPILOT_CLI:-1}"
   LINUX_COPILOT_CLI_VERSION="${LINUX_COPILOT_CLI_VERSION-}"
   LINUX_TMUX_AUTOATTACH="${LINUX_TMUX_AUTOATTACH:-1}"
@@ -237,6 +241,8 @@ write_linux_env() {
     printf 'ADMIN_USER=%q\n' "$ADMIN_USER"
     printf 'TIME_ZONE=%q\n' "$LINUX_TIME_ZONE"
     printf 'NEOVIM=%q\nNEOVIM_VERSION=%q\nLAZYVIM=%q\n' "$LINUX_NEOVIM" "$LINUX_NEOVIM_VERSION" "$LINUX_LAZYVIM"
+    printf 'UV=%q\nUV_VERSION=%q\n' "$LINUX_UV" "$LINUX_UV_VERSION"
+    printf 'PNPM=%q\nPNPM_VERSION=%q\n' "$LINUX_PNPM" "$LINUX_PNPM_VERSION"
     printf 'COPILOT_CLI=%q\nCOPILOT_CLI_VERSION=%q\n' "$LINUX_COPILOT_CLI" "$LINUX_COPILOT_CLI_VERSION"
     printf 'TMUX_AUTOATTACH=%q\n' "$LINUX_TMUX_AUTOATTACH"
     printf 'GIT_AUTHOR_NAME=%q\nGIT_AUTHOR_EMAIL=%q\n' "$GIT_AUTHOR_NAME" "$GIT_AUTHOR_EMAIL"
