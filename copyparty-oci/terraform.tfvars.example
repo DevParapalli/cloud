@@ -1,0 +1,3 @@
+tenancy_ocid       = "ocid1.tenancy.oc1..replace-me"
+certbot_email      = "admin@example.com"
+copyparty_password = "replace-me"
