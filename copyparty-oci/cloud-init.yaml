@@ -10,8 +10,6 @@ packages:
   - python3-venv
   - iptables-persistent
   - ffmpeg
-  - certbot
-  - python3-certbot-nginx
 
 write_files:
   
@@ -139,121 +137,6 @@ write_files:
       client_body_timeout 610m;
       send_timeout 610m;
 
-  # soft serve config
-  - path: /etc/soft-serve.yaml
-    owner: root:root
-    permissions: '0644'
-    content: |
-      name: "scm.parapalli.dev"
-      log:
-        format: "text"
-        time_format: "2006-01-02 15:04:05"
-      ssh:
-        enabled: true
-        listen_addr: "0.0.0.0:23231"
-        public_url: "ssh://scm.parapalli.dev:23231"
-        key_path: ssh/soft_serve_host_ed25519
-        client_key_path: ssh/soft_serve_client_ed25519
-        max_timeout: 0
-        idle_timeout: 600
-      git:
-        enabled: false
-      http:
-        enabled: true
-        listen_addr: ":23232"
-        tls_key_path: ""
-        tls_cert_path: ""
-        public_url: "https://scm.parapalli.dev"
-        cors:
-          allowed_headers:
-            - "Accept"
-            - "Accept-Language"
-            - "Content-Language"
-            - "Content-Type"
-            - "Origin"
-            - "X-Requested-With"
-            - "User-Agent"
-            - "Authorization"
-            - "Access-Control-Request-Method"
-            - "Access-Control-Allow-Origin"
-          allowed_origins:
-            - "https://scm.parapalli.dev"
-          allowed_methods:
-            - "GET"
-            - "HEAD"
-            - "POST"
-            - "PUT"
-            - "OPTIONS"
-      stats:
-        enabled: true
-        listen_addr: "localhost:23233"
-      db:
-        driver: "sqlite"
-        data_source: "soft-serve.db?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
-      lfs:
-        enabled: true
-        ssh_enabled: false
-      jobs:
-        mirror_pull: "@every 10m"
-      initial_admin_keys:
-        - "${soft_serve_admin_key}"
-
-
-
-
-  # soft serve service
-  - path: /etc/systemd/system/soft-serve.service
-    owner: root:root
-    permissions: '0644'
-    content: |
-      [Unit]
-      Description=Soft Serve git server
-      After=network.target
-      RequiresMountsFor=/media/data
- 
-      [Service]
-      Type=simple
-      User=softserve
-      Environment=SOFT_SERVE_DATA_PATH=/media/data/softserve
-      Environment=SOFT_SERVE_CONFIG_LOCATION=/etc/soft-serve.yaml
-      ExecStart=/usr/bin/soft serve
-      Restart=on-failure
-      RestartSec=5
- 
-      [Install]
-      WantedBy=multi-user.target
-
-
-  # HTTP-only on first boot: certbot --nginx finds this server block and adds TLS to it.
-  
-  - path: /etc/nginx/sites-available/softserve
-    owner: root:root
-    permissions: '0644'
-    content: |
-      upstream softserve_http {
-          server 127.0.0.1:23232 fail_timeout=1s;
-          keepalive 4;
-      }
-      server {
-          listen 80;
-          listen [::]:80;
-          server_name scm.parapalli.dev;
-          location / {
-              proxy_pass http://softserve_http;
-              proxy_redirect off;
-              proxy_http_version 1.1;
-              proxy_buffering off;
-              proxy_request_buffering off;
-              proxy_set_header Connection "";
-              proxy_set_header Host              $host;
-              proxy_set_header X-Real-IP         $remote_addr;
-              proxy_set_header X-Forwarded-Proto $scheme;
-              proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-          }
-      }
-
-
-
   # A failed fetch must not leave an allowlist that is only "deny all;".
   - path: /usr/local/sbin/update-cloudflare-ips
     owner: root:root
@@ -332,7 +215,6 @@ runcmd:
     # ── OCI host firewall ─────────────────────────────────────────────────────────
   - iptables -I INPUT -p tcp --dport 80 -j ACCEPT
   - iptables -I INPUT -p tcp --dport 443 -j ACCEPT
-  - iptables -I INPUT -p tcp --dport 23231 -j ACCEPT
   - netfilter-persistent save
 
 
@@ -341,25 +223,14 @@ runcmd:
   - mkdir -p /etc/ssl/cloudflare
   - /usr/local/sbin/update-cloudflare-ips
 
-  # soft serve install
-  - mkdir -p /etc/apt/keyrings
-  - curl -fsSL https://repo.charm.sh/apt/gpg.key | gpg --dearmor -o /etc/apt/keyrings/charm.gpg
-  - echo "deb [signed-by=/etc/apt/keyrings/charm.gpg] https://repo.charm.sh/apt/ * *" > /etc/apt/sources.list.d/charm.list
-  - apt update && apt install -y soft-serve
-
-
-  # copyparty user + venv + softserve
+  # copyparty user + venv
   - useradd -r -s /usr/sbin/nologin -m copyparty
-  
-  - useradd -r -s /usr/sbin/nologin -m softserve
   
   - mkdir -p /media/data/copyparty
   - mkdir -p /media/data/copyparty/upload
   - mkdir -p /media/data/copyparty/public
   - chown -R copyparty:copyparty /media/data/copyparty
   
-  - mkdir -p /media/data/softserve
-  - chown -R softserve:softserve /media/data/softserve
 
   - python3 -m venv /opt/copyparty
   - /opt/copyparty/bin/pip install "copyparty==${copyparty_version}"
@@ -367,17 +238,11 @@ runcmd:
 
   # Nginx
   - ln -sf /etc/nginx/sites-available/copyparty /etc/nginx/sites-enabled/copyparty
-  - ln -sf /etc/nginx/sites-available/softserve /etc/nginx/sites-enabled/softserve
   - rm -f /etc/nginx/sites-enabled/default
 
 
   # Enable + start
   - systemctl daemon-reload
-  - systemctl enable copyparty soft-serve nginx
+  - systemctl enable copyparty nginx
   - systemctl start copyparty
-  - systemctl start soft-serve
   - nginx -t && systemctl start nginx && systemctl reload nginx
-
-  # certbot stuff
-  - certbot --nginx -d scm.parapalli.dev --non-interactive --agree-tos -m ${certbot_email}
-  - systemctl reload nginx
