@@ -214,7 +214,6 @@ write_files:
       User=softserve
       Environment=SOFT_SERVE_DATA_PATH=/media/data/softserve
       Environment=SOFT_SERVE_CONFIG_LOCATION=/etc/soft-serve.yaml
-      Environment=SOFT_SERVE_INITIAL_ADMIN_KEYS=${soft_serve_admin_key}
       ExecStart=/usr/bin/soft serve
       Restart=on-failure
       RestartSec=5
