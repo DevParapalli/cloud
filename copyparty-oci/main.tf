@@ -184,6 +184,13 @@ resource "oci_core_instance" "copyparty" {
     source_type             = "image"
     source_id               = local.ubuntu_image_id
   }
+
+  # Changing user_data replaces the instance, and that changes the ephemeral
+  # public IP the DNS records point at. Rebuild explicitly:
+  # tofu apply -replace=oci_core_instance.copyparty
+  lifecycle {
+    ignore_changes = [metadata]
+  }
 }
 
 # ── Block Volume ──────────────────────────────────────────────────────────────
