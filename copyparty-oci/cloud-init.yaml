@@ -252,12 +252,51 @@ write_files:
 
 
 
-  # cf-ips crontab
+  # A failed fetch must not leave an allowlist that is only "deny all;".
+  - path: /usr/local/sbin/update-cloudflare-ips
+    owner: root:root
+    permissions: '0755'
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      conf=/etc/nginx/cloudflare-only.conf
+      tmp=$(mktemp)
+      trap 'rm -f "$tmp"' EXIT
+      # Cloudflare's lists have no trailing newline.
+      fetch() { curl -fsS --max-time 30 "https://www.cloudflare.com/ips-v$1" || return 1; echo; }
+      { fetch 4; fetch 6; } | grep -v '^$' | sed 's/^/allow /; s/$/;/' > "$tmp"
+      if grep -vqE '^allow [0-9a-f:.]+/[0-9]+;$' "$tmp"; then
+        echo "unexpected line in Cloudflare IP list" >&2
+        exit 1
+      fi
+      if [ "$(wc -l < "$tmp")" -lt 10 ]; then
+        echo "Cloudflare IP list too short" >&2
+        exit 1
+      fi
+      echo "deny all;" >> "$tmp"
+      if [ -f "$conf" ] && cmp -s "$tmp" "$conf"; then
+        exit 0
+      fi
+      if [ -f "$conf" ]; then
+        cp -p "$conf" "$conf.bak"
+      fi
+      install -m 0644 "$tmp" "$conf"
+      if ! nginx -t -q; then
+        if [ -f "$conf.bak" ]; then
+          cp -p "$conf.bak" "$conf"
+        fi
+        echo "nginx -t failed with new allowlist, previous file restored" >&2
+        exit 1
+      fi
+      if systemctl is-active --quiet nginx; then
+        systemctl reload nginx
+      fi
+
   - path: /etc/cron.d/cloudflare-ips
     owner: root:root
     permissions: '0644'
     content: |
-      0 3 * * 1 root ( curl -s https://www.cloudflare.com/ips-v4; echo; curl -s https://www.cloudflare.com/ips-v6 ) | grep -v '^$' | sed 's/^/allow /; s/$/;/' > /etc/nginx/cloudflare-only.conf && echo "" >> /etc/nginx/cloudflare-only.conf && echo "deny all;" >> /etc/nginx/cloudflare-only.conf && nginx -s reload
+      0 3 * * 1 root systemd-cat -t update-cloudflare-ips /usr/local/sbin/update-cloudflare-ips
 
 runcmd:
   # The volume attachment is created after the instance, so /dev/sdb can appear
@@ -298,13 +337,7 @@ runcmd:
 
   # Cloudflare IP allowlist
   - mkdir -p /etc/ssl/cloudflare
-  - |
-    ( curl -s https://www.cloudflare.com/ips-v4
-      echo
-      curl -s https://www.cloudflare.com/ips-v6
-    ) | grep -v '^$' | sed 's/^/allow /; s/$/;/' > /etc/nginx/cloudflare-only.conf
-  - echo "" >> /etc/nginx/cloudflare-only.conf
-  - echo "deny all;" >> /etc/nginx/cloudflare-only.conf
+  - /usr/local/sbin/update-cloudflare-ips
 
   # soft serve install
   - mkdir -p /etc/apt/keyrings
