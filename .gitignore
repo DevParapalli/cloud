@@ -1,4 +1,4 @@
-# Local .terraform directories
+# Local .terraform directories (OpenTofu keeps the name)
 .terraform/
 
 # .tfstate files
@@ -23,13 +23,13 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Ignore transient lock info files created by terraform apply
+# Ignore transient lock info files created by tofu apply
 .terraform.tfstate.lock.info
 
 # Include override files you do wish to add to version control using negated pattern
 # !example_override.tf
 
-# Include tfplan files to ignore the plan output of command: terraform plan -out=tfplan
+# Include tfplan files to ignore the plan output of command: tofu plan -out=tfplan
 # example: *tfplan*
 
 # Ignore CLI configuration files
