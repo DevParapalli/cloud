@@ -82,6 +82,7 @@ write_files:
       [Unit]
       Description=copyparty file server
       After=network.target
+      RequiresMountsFor=/media/data
 
       [Service]
       Type=simple
@@ -207,7 +208,8 @@ write_files:
     content: |
       [Unit]
       Description=Soft Serve git server
-      After=network.target media-data.mount
+      After=network.target
+      RequiresMountsFor=/media/data
  
       [Service]
       Type=simple
