@@ -260,6 +260,14 @@ write_files:
       0 3 * * 1 root ( curl -s https://www.cloudflare.com/ips-v4; echo; curl -s https://www.cloudflare.com/ips-v6 ) | grep -v '^$' | sed 's/^/allow /; s/$/;/' > /etc/nginx/cloudflare-only.conf && echo "" >> /etc/nginx/cloudflare-only.conf && echo "deny all;" >> /etc/nginx/cloudflare-only.conf && nginx -s reload
 
 runcmd:
+  # The volume attachment is created after the instance, so /dev/sdb can appear
+  # after runcmd starts. Exiting aborts runcmd so nothing writes to the boot disk.
+  - |
+    for _ in $(seq 60); do [ -b /dev/sdb ] && break; sleep 5; done
+    if [ ! -b /dev/sdb ]; then
+      echo "data volume /dev/sdb not attached after 300s" >&2
+      exit 1
+    fi
   # Block volume — format only if new, then mount
   - |
     if ! blkid /dev/sdb; then
