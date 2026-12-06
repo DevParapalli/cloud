@@ -14,17 +14,33 @@ packages:
 write_files:
   
   # tls certs
-  - path: /etc/ssl/cloudflare/origin.pem
+  # Origin certificate, key and copyparty password come from OCI Vault, read
+  # with the instance principal; user_data carries only the secret OCIDs.
+  # Re-run after rotating a secret, then reload nginx and restart copyparty.
+  - path: /usr/local/sbin/fetch-secrets
     owner: root:root
-    permissions: '0600'
+    permissions: '0755'
     content: |
-      ${indent(6, cf_cert)}
-
-  - path: /etc/ssl/cloudflare/origin.key
-    owner: root:root
-    permissions: '0600'
-    content: |
-      ${indent(6, cf_key)}
+      #!/usr/bin/env bash
+      set -euo pipefail
+      umask 077
+      tmp=$(mktemp -d)
+      trap 'rm -rf "$tmp"' EXIT
+      fetch() {
+        /opt/oci-cli/bin/oci secrets secret-bundle get --auth instance_principal \
+          --connection-timeout 10 --read-timeout 30 --secret-id "$1" \
+          --query 'data."secret-bundle-content".content' --raw-output | base64 -d > "$2"
+        if [ ! -s "$2" ]; then echo "secret $1 is empty" >&2; exit 1; fi
+      }
+      fetch '${secret_ids.origin_pem}' "$tmp/origin.pem"
+      fetch '${secret_ids.origin_key}' "$tmp/origin.key"
+      fetch '${secret_ids.copyparty_password}' "$tmp/password"
+      printf 'devparapalli: %s\n' "$(cat "$tmp/password")" > "$tmp/accounts.conf"
+      # Under umask 077 a plain mkdir would make these 0700.
+      install -d -m 0755 /etc/ssl/cloudflare /etc/copyparty
+      install -o root -g root -m 0600 "$tmp/origin.pem" /etc/ssl/cloudflare/origin.pem
+      install -o root -g root -m 0600 "$tmp/origin.key" /etc/ssl/cloudflare/origin.key
+      install -o root -g copyparty -m 0640 "$tmp/accounts.conf" /etc/copyparty/accounts.conf
 
   # Authenticated Origin Pulls: Cloudflare presents a leaf signed by this CA.
   - path: /etc/ssl/cloudflare/aop-ca.pem
@@ -54,7 +70,7 @@ write_files:
         xff-hdr: cf-connecting-ip
         rproxy: 1
       [accounts]
-        devparapalli: ${cpp_password}
+        % /etc/copyparty/accounts.conf
       [/]
         /media/data/copyparty
         accs:
@@ -62,22 +78,43 @@ write_files:
         flags:
           grid
           e2ds
-      [/upload]
-        /media/data/copyparty/upload
+      # Anonymous drop box: upload, but see nothing.
+      [/up]
+        /media/data/copyparty/up
         accs:
           w: *
           rwdma: devparapalli
         flags:
           grid
           e2ds
-      [/public]
-        /media/data/copyparty/public
+          sz: 1-5g
+          vmaxb: 20g
+          maxn: 100,3600
+          maxb: 5g,3600
+      # Anonymous read only.
+      [/down]
+        /media/data/copyparty/down
         accs:
           r: *
           rwdma: devparapalli
         flags:
           grid
           e2ds
+      # Anonymous two-way exchange. Uploads are deleted after 24 hours; files
+      # placed on disk directly (the notices) have no upload time and stay.
+      [/limbo]
+        /media/data/copyparty/limbo
+        accs:
+          rw: *
+          rwdma: devparapalli
+        flags:
+          grid
+          e2ds
+          lifetime: 86400
+          sz: 1-5g
+          vmaxb: 10g
+          maxn: 100,3600
+          maxb: 5g,3600
 
   # copyparty service
   - path: /etc/systemd/system/copyparty.service
@@ -92,6 +129,8 @@ write_files:
       [Service]
       Type=simple
       User=copyparty
+      # copyparty only warns about a missing include and would start with no accounts.
+      ExecStartPre=/usr/bin/test -s /etc/copyparty/accounts.conf
       ExecStart=/opt/copyparty/bin/python3 -m copyparty -c /etc/copyparty.conf
       Restart=on-failure
       RestartSec=5
@@ -228,10 +267,18 @@ runcmd:
   - useradd -r -s /usr/sbin/nologin -m copyparty
   
   - mkdir -p /media/data/copyparty
-  - mkdir -p /media/data/copyparty/upload
-  - mkdir -p /media/data/copyparty/public
+  - mkdir -p /media/data/copyparty/up /media/data/copyparty/down /media/data/copyparty/limbo
+  - |
+    for f in README.md VOLATILE_NOT_DURABLE.txt; do
+      [ -e "/media/data/copyparty/limbo/$f" ] && continue
+      printf '%s\n' "VOLATILE & NOT_DURABLE: everything uploaded to limbo is deleted 24 hours after upload. Keep your own copy." > "/media/data/copyparty/limbo/$f"
+    done
   - chown -R copyparty:copyparty /media/data/copyparty
   
+
+  - python3 -m venv /opt/oci-cli
+  - /opt/oci-cli/bin/pip install "oci-cli==${oci_cli_version}"
+  - /usr/local/sbin/fetch-secrets
 
   - python3 -m venv /opt/copyparty
   - /opt/copyparty/bin/pip install "copyparty==${copyparty_version}"

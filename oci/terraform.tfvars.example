@@ -1,3 +1,9 @@
-tenancy_ocid       = "ocid1.tenancy.oc1..replace-me"
-copyparty_password = "replace-me"
-copyparty_version  = "1.20.29"
+tenancy_ocid      = "ocid1.tenancy.oc1..replace-me"
+copyparty_version = "1.20.29"
+
+# Created out of band; see README, Section 6.
+vault_secret_ids = {
+  origin_pem         = "ocid1.vaultsecret.oc1..."
+  origin_key         = "ocid1.vaultsecret.oc1..."
+  copyparty_password = "ocid1.vaultsecret.oc1..."
+}
