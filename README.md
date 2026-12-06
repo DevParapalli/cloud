@@ -11,9 +11,13 @@ capitals.
 This repository describes, and is the source of truth for, the cloud resources
 and host provisioning behind the following services:
 
-| Hostname              | Service   | Fronted by                                  |
-| --------------------- | --------- | ------------------------------------------- |
-| `files.parapalli.dev` | copyparty | Cloudflare proxy, origin certificate on 443 |
+| Hostname              | Service   | Fronted by                                                              |
+| --------------------- | --------- | ----------------------------------------------------------------------- |
+| `files.parapalli.dev` | copyparty | Cloudflare proxy, origin certificate on 443, Authenticated Origin Pulls |
+
+The origin rejects TLS connections that do not present a client certificate
+signed by `aop-ca.pem` (`ssl_verify_client on`), and HTTP requests from
+addresses outside Cloudflare's published ranges.
 
 Secrets are not stored here. See Section 6.
 
@@ -81,11 +85,12 @@ the local backend (`oci/terraform.tfstate`); see Section 6.2.
 The following files are required in `oci/`, are ignored by git, and MUST NOT be
 committed:
 
-| File               | Contents                                                         |
-| ------------------ | ---------------------------------------------------------------- |
-| `terraform.tfvars` | `tenancy_ocid`, `copyparty_password` (see the `.example`)        |
-| `origin.pem`       | Cloudflare Origin CA certificate for `files.parapalli.dev`       |
-| `origin.key`       | Private key for `origin.pem`                                     |
+| File               | Contents                                                              |
+| ------------------ | --------------------------------------------------------------------- |
+| `terraform.tfvars` | `tenancy_ocid`, `copyparty_password` (see the `.example`)             |
+| `origin.pem`       | Cloudflare Origin CA certificate for `files.parapalli.dev`            |
+| `origin.key`       | Private key for `origin.pem`                                          |
+| `aop-ca.pem`       | CA certificate that signs Cloudflare's origin-pull client certificate |
 
 They are kept outside this repository and placed in `oci/` before running
 `tofu`.

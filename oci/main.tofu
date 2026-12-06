@@ -140,6 +140,7 @@ resource "oci_core_instance" "copyparty" {
     user_data = base64encode(templatefile("${path.module}/cloud-init.yaml", {
       cf_cert           = file("${path.module}/origin.pem")
       cf_key            = file("${path.module}/origin.key")
+      aop_ca            = file("${path.module}/aop-ca.pem")
       cpp_password      = var.copyparty_password
       copyparty_version = var.copyparty_version
     }))
