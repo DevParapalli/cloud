@@ -31,8 +31,10 @@ variable "copyparty_version" {
   default = "1.20.29"
 }
 
-variable "copyparty_password" {
-  sensitive = true
+# Installs the CLI the VM uses to fetch its secrets from Vault at boot.
+variable "oci_cli_version" {
+  type    = string
+  default = "3.97.1"
 }
 
 # ── VCN ───────────────────────────────────────────────────────────────────────
@@ -138,9 +140,9 @@ resource "oci_core_instance" "copyparty" {
   metadata = {
     ssh_authorized_keys = file("${path.module}/oci_key.pub")
     user_data = base64encode(templatefile("${path.module}/cloud-init.yaml", {
-      cf_cert           = file("${path.module}/origin.pem")
-      cf_key            = file("${path.module}/origin.key")
-      cpp_password      = var.copyparty_password
+      aop_ca            = file("${path.module}/aop-ca.pem")
+      secret_ids        = var.vault_secret_ids
+      oci_cli_version   = var.oci_cli_version
       copyparty_version = var.copyparty_version
     }))
   }
@@ -168,6 +170,29 @@ resource "oci_core_volume" "data" {
   display_name        = "data-volume"
   size_in_gbs         = 120 # adjust as needed, OCI free tier includes 200GB total
   vpus_per_gb         = 10
+}
+
+# Monthly, keeping at most 4. With the one manual FULL backup that is 5, the
+# Always Free limit. 105 days is longer than any 3 months and shorter than any
+# 4, so the oldest expires before the fifth is taken. 21:00 UTC on the 1st is
+# 02:30 IST on the 2nd.
+resource "oci_core_volume_backup_policy" "data_monthly" {
+  compartment_id = local.compartment_id
+  display_name   = "data-monthly"
+
+  schedules {
+    backup_type       = "INCREMENTAL"
+    period            = "ONE_MONTH"
+    day_of_month      = 1
+    hour_of_day       = 21
+    time_zone         = "UTC"
+    retention_seconds = 105 * 24 * 3600
+  }
+}
+
+resource "oci_core_volume_backup_policy_assignment" "data" {
+  asset_id  = oci_core_volume.data.id
+  policy_id = oci_core_volume_backup_policy.data_monthly.id
 }
 
 resource "oci_core_volume_attachment" "data_attach" {
