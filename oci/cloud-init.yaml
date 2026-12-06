@@ -26,6 +26,13 @@ write_files:
     content: |
       ${indent(6, cf_key)}
 
+  # Authenticated Origin Pulls: Cloudflare presents a leaf signed by this CA.
+  - path: /etc/ssl/cloudflare/aop-ca.pem
+    owner: root:root
+    permissions: '0644'
+    content: |
+      ${indent(6, aop_ca)}
+
 
   # copyparty
   - path: /etc/copyparty.conf
@@ -107,6 +114,8 @@ write_files:
           server_name files.parapalli.dev;
           ssl_certificate     /etc/ssl/cloudflare/origin.pem;
           ssl_certificate_key /etc/ssl/cloudflare/origin.key;
+          ssl_client_certificate /etc/ssl/cloudflare/aop-ca.pem;
+          ssl_verify_client on;
           include /etc/nginx/cloudflare-only.conf;
           real_ip_header CF-Connecting-IP;
           location / {
