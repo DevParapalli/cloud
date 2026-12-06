@@ -1,0 +1,11 @@
+{
+  "id": "/subscriptions/0000/resourceGroups/rg-foundry/providers/Microsoft.CognitiveServices/accounts/foundry-test",
+  "name": "foundry-test",
+  "properties": {
+    "endpoint": "https://foundry-test.cognitiveservices.azure.com/",
+    "endpoints": {
+      "OpenAI Language Model Instance API": "https://foundry-test.openai.azure.com/",
+      "AI Foundry API": "https://foundry-test.services.ai.azure.com/"
+    }
+  }
+}

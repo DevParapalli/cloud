@@ -1,0 +1,76 @@
+[
+  {
+    "name": "Standard_FX4ms_v2",
+    "family": "standardFXmsv2Family",
+    "restrictions": [],
+    "capabilities": [
+      { "name": "vCPUs", "value": "4" },
+      { "name": "MemoryGB", "value": "84" },
+      { "name": "HyperVGenerations", "value": "V2" }
+    ]
+  },
+  {
+    "name": "Standard_FX2ms_v2",
+    "family": "standardFXmsv2Family",
+    "restrictions": [],
+    "capabilities": [
+      { "name": "vCPUs", "value": "2" },
+      { "name": "MemoryGB", "value": "42" },
+      { "name": "HyperVGenerations", "value": "V2" }
+    ]
+  },
+  {
+    "name": "Standard_FX4-2ms_v2",
+    "family": "standardFXmsv2Family",
+    "restrictions": [],
+    "capabilities": [
+      { "name": "vCPUs", "value": "4" },
+      { "name": "MemoryGB", "value": "84" },
+      { "name": "HyperVGenerations", "value": "V2" }
+    ]
+  },
+  {
+    "name": "Standard_FX1gen1",
+    "family": "standardFXFamily",
+    "restrictions": [],
+    "capabilities": [
+      { "name": "vCPUs", "value": "1" },
+      { "name": "MemoryGB", "value": "8" },
+      { "name": "HyperVGenerations", "value": "V1" }
+    ]
+  },
+  {
+    "name": "Standard_FX1restricted",
+    "family": "standardFXFamily",
+    "restrictions": [
+      { "type": "Location", "reasonCode": "NotAvailableForSubscription", "values": ["testregion"] }
+    ],
+    "capabilities": [
+      { "name": "vCPUs", "value": "1" },
+      { "name": "MemoryGB", "value": "8" },
+      { "name": "HyperVGenerations", "value": "V1,V2" }
+    ]
+  },
+  {
+    "name": "Standard_FX8mds_v2",
+    "family": "standardFXmdsv2Family",
+    "restrictions": [
+      { "type": "Zone", "reasonCode": "NotAvailableForSubscription", "values": ["testregion"] }
+    ],
+    "capabilities": [
+      { "name": "vCPUs", "value": "8" },
+      { "name": "MemoryGB", "value": "168" },
+      { "name": "HyperVGenerations", "value": "V1,V2" }
+    ]
+  },
+  {
+    "name": "Standard_D2s_v5",
+    "family": "standardDSv5Family",
+    "restrictions": [],
+    "capabilities": [
+      { "name": "vCPUs", "value": "2" },
+      { "name": "MemoryGB", "value": "8" },
+      { "name": "HyperVGenerations", "value": "V1,V2" }
+    ]
+  }
+]

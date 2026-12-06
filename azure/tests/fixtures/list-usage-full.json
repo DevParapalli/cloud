@@ -1,0 +1,4 @@
+[
+  { "name": { "value": "cores", "localName": "Total Regional vCPUs" }, "currentValue": 0, "limit": 10 },
+  { "name": { "value": "standardFXmsv2Family", "localName": "Standard FXmsv2 Family vCPUs" }, "currentValue": 0, "limit": 0 }
+]

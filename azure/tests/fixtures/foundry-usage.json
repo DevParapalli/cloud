@@ -1,0 +1,4 @@
+[
+  { "name": { "value": "AIServices.GlobalStandard.gpt-test" }, "currentValue": 25, "limit": 1000 },
+  { "name": { "value": "AIServices.GlobalStandard.other-model" }, "currentValue": 0, "limit": 100 }
+]

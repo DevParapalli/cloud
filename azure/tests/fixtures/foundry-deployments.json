@@ -1,0 +1,26 @@
+[
+  {
+    "name": "claude-opus-9",
+    "sku": { "name": "GlobalStandard", "capacity": 50 },
+    "properties": {
+      "model": { "format": "Anthropic", "name": "claude-opus-9", "version": "2" },
+      "provisioningState": "Succeeded",
+      "rateLimits": [
+        { "key": "request", "count": 50, "renewalPeriod": 60 },
+        { "key": "token", "count": 50000, "renewalPeriod": 60 }
+      ]
+    }
+  },
+  {
+    "name": "gpt-test",
+    "sku": { "name": "GlobalStandard", "capacity": 25 },
+    "properties": {
+      "model": { "format": "OpenAI", "name": "gpt-test", "version": "2026-01-01" },
+      "provisioningState": "Succeeded",
+      "rateLimits": [
+        { "key": "request", "count": 25, "renewalPeriod": 10 },
+        { "key": "token", "count": 25000, "renewalPeriod": 60 }
+      ]
+    }
+  }
+]
